@@ -1,7 +1,7 @@
 {
   "app": "whynotyou",
   "version": 1,
-  "exportedAt": "2026-12-07T14:24:14.648Z",
+  "exportedAt": "2026-12-07T14:35:52.521Z",
   "data": {
     "accounts": [
       {
@@ -29,14 +29,14 @@
       {
         "id": "money",
         "name": "ยอดเงินรวม",
-        "count": 2740000,
+        "count": 2940000,
         "unit": "บาท",
         "image": "https://github.com/Panupong0000001/Whynotyou-/blob/main/Mony.png?raw=true"
       },
       {
         "id": "iron",
         "name": "เหล็กรวม",
-        "count": 2100,
+        "count": 2300,
         "unit": "ชิ้น",
         "image": ""
       },
@@ -122,8 +122,38 @@
       "submissions": [],
       "history": []
     },
-    "eventLoots": [],
+    "eventLoots": [
+      {
+        "id": "1796654152102_wgw9",
+        "actor": "Null",
+        "eventName": "Airdrop",
+        "itemId": "iron",
+        "itemName": "เหล็กรวม",
+        "unit": "ชิ้น",
+        "amount": 200,
+        "note": "",
+        "proof": "",
+        "time": "7/12/2569 21:35:52"
+      },
+      {
+        "id": "1796654152102_nhb8",
+        "actor": "Null",
+        "eventName": "Airdrop",
+        "itemId": "money",
+        "itemName": "ยอดเงินรวม",
+        "unit": "บาท",
+        "amount": 200000,
+        "note": "",
+        "proof": "",
+        "time": "7/12/2569 21:35:52"
+      }
+    ],
     "logs": [
+      {
+        "id": "1796654152102_6zyre",
+        "text": "Null ส่งของกิจกรรม [Airdrop]: ยอดเงินรวม +200,000 บาท, เหล็กรวม +200 ชิ้น",
+        "time": "7/12/2569 21:35:52"
+      },
       {
         "id": "1796652499326_udc4r",
         "text": "Null (สมาชิก) สมัครสมาชิกและเข้าสู่ระบบ",
