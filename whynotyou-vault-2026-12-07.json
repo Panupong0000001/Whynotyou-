@@ -1,0 +1,142 @@
+{
+  "app": "whynotyou",
+  "version": 1,
+  "exportedAt": "2026-12-07T13:10:39.246Z",
+  "data": {
+    "accounts": [
+      {
+        "username": "admin",
+        "password": "123",
+        "role": "คนคุม"
+      },
+      {
+        "username": "member1",
+        "password": "123",
+        "role": "สมาชิก"
+      },
+      {
+        "username": "Norse",
+        "password": "1109",
+        "role": "คนคุม"
+      }
+    ],
+    "items": [
+      {
+        "id": "money",
+        "name": "ยอดเงินรวม",
+        "count": 2740000,
+        "unit": "บาท",
+        "image": ""
+      },
+      {
+        "id": "iron",
+        "name": "เหล็กรวม",
+        "count": 2100,
+        "unit": "ชิ้น",
+        "image": ""
+      },
+      {
+        "id": "crystal",
+        "name": "คริสตันรวม",
+        "count": 1200,
+        "unit": "ชิ้น",
+        "image": ""
+      },
+      {
+        "id": "cement",
+        "name": "ปูนรวม",
+        "count": 20,
+        "unit": "ชิ้น",
+        "image": ""
+      },
+      {
+        "id": "wire",
+        "name": "สายไฟรวม",
+        "count": 20,
+        "unit": "ชิ้น",
+        "image": ""
+      },
+      {
+        "id": "red_money",
+        "name": "เงินแดงรวม",
+        "count": 678,
+        "unit": "ชิ้น",
+        "image": ""
+      },
+      {
+        "id": "weapon_box",
+        "name": "weapon box",
+        "count": 10,
+        "unit": "กล่อง",
+        "image": ""
+      },
+      {
+        "id": "vib_scrap",
+        "name": "เศษไวเบ",
+        "count": 26,
+        "unit": "ชิ้น",
+        "image": ""
+      },
+      {
+        "id": "ruby",
+        "name": "รูบี้",
+        "count": 2,
+        "unit": "ชิ้น",
+        "image": ""
+      },
+      {
+        "id": "ruby_scrap",
+        "name": "เศษรูบี้",
+        "count": 5,
+        "unit": "ชิ้น",
+        "image": ""
+      },
+      {
+        "id": "vib",
+        "name": "ไวเบ",
+        "count": 1,
+        "unit": "ชิ้น",
+        "image": ""
+      },
+      {
+        "id": "emerald",
+        "name": "Emerald",
+        "count": 1,
+        "unit": "ชิ้น",
+        "image": ""
+      }
+    ],
+    "weekly": {
+      "weekLabel": "สัปดาห์ที่ 1",
+      "limits": {
+        "money": 0,
+        "iron": 0,
+        "crystal": 0
+      },
+      "members": {},
+      "submissions": [],
+      "history": []
+    },
+    "eventLoots": [],
+    "logs": [
+      {
+        "id": "1796648114775_q02j3",
+        "text": "Norse (คนคุม) สมัครสมาชิกและเข้าสู่ระบบ",
+        "time": "7/12/2569 19:55:14"
+      }
+    ],
+    "background": {
+      "image": "",
+      "overlay": 75
+    },
+    "githubRepoImages": {
+      "enabled": false,
+      "owner": "",
+      "repo": "",
+      "branch": "main",
+      "folder": "images/items",
+      "ext": "png",
+      "fileMap": {}
+    }
+  }
+}
