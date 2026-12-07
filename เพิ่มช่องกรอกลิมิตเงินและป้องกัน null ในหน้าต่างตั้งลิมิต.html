@@ -1,0 +1,2492 @@
+<!DOCTYPE html>
+<html lang="th" class="dark">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>ระบบคลังเก็บของแก๊ง (Gang Vault System)</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Thai:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+    <style>
+        body {
+            font-family: 'Noto Sans Thai', 'Inter', sans-serif;
+            background-color: #140510;
+            color: #fdf2f8;
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        #customBgLayer {
+            position: fixed;
+            inset: 0;
+            z-index: -2;
+            background-size: cover;
+            background-position: center;
+            background-repeat: no-repeat;
+            background-image: radial-gradient(circle at top right, rgba(236, 72, 153, 0.22), transparent 45%),
+                              radial-gradient(circle at bottom left, rgba(219, 39, 119, 0.2), transparent 45%),
+                              linear-gradient(160deg, #1a0615 0%, #12040e 55%, #1f0718 100%);
+        }
+
+        #customBgOverlay {
+            position: fixed;
+            inset: 0;
+            z-index: -1;
+            background-color: rgba(18, 4, 14, 0.72);
+            transition: background-color 0.2s ease;
+        }
+
+        .vault-card {
+            background: rgba(34, 9, 27, 0.84);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(244, 114, 182, 0.24);
+            box-shadow: 0 12px 30px -12px rgba(0, 0, 0, 0.65);
+        }
+
+        .modal-backdrop {
+            display: none;
+        }
+
+        .modal-backdrop.open {
+            display: flex;
+        }
+    </style>
+</head>
+<body class="text-pink-50 selection:bg-pink-500 selection:text-white">
+    <!-- Background Layer & Overlay -->
+    <div id="customBgLayer"></div>
+    <div id="customBgOverlay"></div>
+
+    <!-- Toast Container -->
+    <div id="toastContainer" class="fixed bottom-5 right-5 z-[70] flex flex-col gap-2 max-w-sm"></div>
+
+    <!-- ==================== LOGIN SCREEN ==================== -->
+    <div id="loginScreen" class="min-h-screen w-full flex items-center justify-center p-4">
+        <div class="vault-card w-full max-w-md rounded-3xl p-6 sm:p-8 space-y-6 border border-pink-500/40 shadow-2xl">
+            <div class="text-center space-y-2">
+                <div id="loginLogoContainer" class="w-16 h-16 mx-auto rounded-2xl bg-pink-500/20 border border-pink-400/40 flex items-center justify-center text-pink-300 text-2xl shadow-lg shadow-pink-500/20 overflow-hidden">
+                    <i class="fa-solid fa-vault"></i>
+                </div>
+                <p class="text-xs font-bold tracking-widest uppercase text-pink-300">whynotyou</p>
+                <h1 class="text-2xl font-extrabold text-white">เข้าสู่ระบบคลังแก๊ง</h1>
+                <p id="authSubtitle" class="text-xs text-pink-200/75">กรอกชื่อผู้ใช้งานและรหัสผ่านเพื่อเข้าใช้งาน</p>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2 bg-[#12060e] p-1 rounded-xl border border-pink-900/80">
+                <button type="button" id="authModeLoginBtn" onclick="switchAuthMode('login')"
+                    class="py-2 rounded-lg text-xs sm:text-sm font-bold bg-pink-600 text-white shadow transition">
+                    เข้าสู่ระบบ
+                </button>
+                <button type="button" id="authModeRegisterBtn" onclick="switchAuthMode('register')"
+                    class="py-2 rounded-lg text-xs sm:text-sm font-bold text-pink-200/80 hover:text-white transition">
+                    สมัครสมาชิก
+                </button>
+            </div>
+
+            <form id="loginForm" onsubmit="handleLoginSubmit(event)" class="space-y-4">
+                <div>
+                    <label class="block text-xs font-semibold text-pink-200/85 mb-1.5">ชื่อผู้ใช้งาน *</label>
+                    <input type="text" id="loginUsernameInput" list="memberNameDatalist" required placeholder="กรอกชื่อของคุณ"
+                        class="w-full bg-[#12060e] border border-pink-900/80 focus:border-pink-500 rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none" />
+                </div>
+
+                <div id="adminPasscodeWrap" class="space-y-1">
+                    <label id="loginPasscodeLabel" class="block text-xs font-semibold text-pink-200/85">รหัสผ่าน *</label>
+                    <input type="password" id="loginPasscodeInput" required placeholder="กรอกรหัสผ่าน"
+                        class="w-full bg-[#12060e] border border-pink-900/80 focus:border-pink-500 rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none" />
+                </div>
+
+                <div id="confirmPasscodeWrap" class="hidden space-y-1">
+                    <label class="block text-xs font-semibold text-pink-200/85">ยืนยันรหัสผ่าน *</label>
+                    <input type="password" id="loginConfirmPasscodeInput" placeholder="กรอกรหัสผ่านอีกครั้ง"
+                        class="w-full bg-[#12060e] border border-pink-900/80 focus:border-pink-500 rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none" />
+                </div>
+
+                <div id="registerRoleWrap" class="hidden space-y-1.5">
+                    <label class="block text-xs font-semibold text-pink-200/85">สมัครเป็น *</label>
+                    <div class="grid grid-cols-2 gap-2">
+                        <button type="button" id="regRoleMemberBtn" onclick="selectRegisterRole('สมาชิก')"
+                            class="py-2 rounded-xl text-xs sm:text-sm font-bold bg-pink-600 text-white shadow transition">
+                            สมาชิก
+                        </button>
+                        <button type="button" id="regRoleAdminBtn" onclick="selectRegisterRole('คนคุม')"
+                            class="py-2 rounded-xl text-xs sm:text-sm font-bold bg-[#12060e] text-pink-200/80 border border-pink-900/80 hover:text-white transition">
+                            คนคุม
+                        </button>
+                    </div>
+                    <input type="hidden" id="registerRoleInput" value="สมาชิก" />
+                </div>
+
+                <button type="submit" id="authSubmitBtn" onclick="handleLoginSubmit(event)"
+                    class="w-full py-3 rounded-xl bg-pink-500 hover:bg-pink-400 text-white font-bold text-sm shadow-lg shadow-pink-500/30 transition flex items-center justify-center gap-2">
+                    <i class="fa-solid fa-right-to-bracket"></i>
+                    <span>เข้าสู่ระบบ</span>
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- ==================== MAIN APP CONTAINER ==================== -->
+    <div id="mainAppContainer" class="hidden max-w-7xl mx-auto px-3 sm:px-6 py-5 sm:py-7 space-y-6">
+        <!-- Top Header -->
+        <header class="vault-card rounded-2xl p-4 sm:p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-pink-500/35">
+            <div class="space-y-1">
+                <div class="flex flex-wrap items-center gap-2">
+                    <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-pink-500/20 text-pink-200 border border-pink-400/40">
+                        <i class="fa-solid fa-shield-halved mr-1"></i>whynotyou
+                    </span>
+                    <span id="sessionBadge" class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-fuchsia-500/20 text-fuchsia-200 border border-fuchsia-400/35">
+                        สมาชิก
+                    </span>
+                </div>
+                <h1 class="text-xl sm:text-3xl font-extrabold text-white tracking-tight">ระบบคลังเก็บของแก๊ง</h1>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2">
+                <button type="button" onclick="openSettingsModal()"
+                    class="px-3.5 py-2.5 rounded-xl bg-[#12060e] hover:bg-pink-950/80 text-pink-100 border border-pink-500/35 text-xs sm:text-sm font-semibold flex items-center gap-2 transition">
+                    <i class="fa-solid fa-gear text-pink-400"></i>
+                    <span>ตั้งค่า</span>
+                </button>
+                <button type="button" onclick="logoutSession()"
+                    class="px-3.5 py-2.5 rounded-xl bg-rose-950/60 hover:bg-rose-900 text-rose-200 border border-rose-500/35 text-xs sm:text-sm font-semibold flex items-center gap-2 transition">
+                    <i class="fa-solid fa-right-from-bracket"></i>
+                    <span>ออกจากระบบ</span>
+                </button>
+            </div>
+        </header>
+
+        <!-- Navigation Tabs -->
+        <nav class="vault-card rounded-2xl p-2 flex flex-wrap gap-1.5 border-pink-500/30">
+            <button type="button" id="tab-vault" onclick="switchMainTab('vault')"
+                class="main-tab-btn px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold flex items-center gap-2 bg-pink-600 text-white shadow transition">
+                <i class="fa-solid fa-boxes-stacked"></i>
+                <span>คลังเก็บของ</span>
+            </button>
+            <button type="button" id="tab-weekly" onclick="switchMainTab('weekly')"
+                class="main-tab-btn px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold flex items-center gap-2 text-pink-200/80 hover:text-white hover:bg-pink-950/60 transition">
+                <i class="fa-solid fa-calendar-check"></i>
+                <span>ส่งของแฟมประจำสัปดาห์</span>
+            </button>
+            <button type="button" id="tab-events" onclick="switchMainTab('events')"
+                class="main-tab-btn px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold flex items-center gap-2 text-pink-200/80 hover:text-white hover:bg-pink-950/60 transition">
+                <i class="fa-solid fa-trophy"></i>
+                <span>ส่งของที่ได้จากกิจกรรม</span>
+            </button>
+            <button type="button" id="tab-logs" onclick="switchMainTab('logs')"
+                class="main-tab-btn px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold flex items-center gap-2 text-pink-200/80 hover:text-white hover:bg-pink-950/60 transition">
+                <i class="fa-solid fa-clock-rotate-left"></i>
+                <span>ประวัติเข้า-ออกคลัง</span>
+            </button>
+        </nav>
+
+        <!-- ==================== TAB 1: VAULT INVENTORY ==================== -->
+        <section id="section-vault" class="main-section space-y-6">
+            <!-- Summary Stats -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                <div class="vault-card rounded-2xl p-4 sm:p-5 border-pink-500/30">
+                    <p class="text-xs font-medium text-pink-200/75">ยอดเงินในคลัง</p>
+                    <p id="statMoney" class="text-2xl font-extrabold text-pink-300 mt-1">0</p>
+                </div>
+                <div class="vault-card rounded-2xl p-4 sm:p-5 border-pink-500/30">
+                    <p class="text-xs font-medium text-pink-200/75">เหล็กในคลัง</p>
+                    <p id="statIron" class="text-2xl font-extrabold text-white mt-1">0</p>
+                </div>
+                <div class="vault-card rounded-2xl p-4 sm:p-5 border-pink-500/30">
+                    <p class="text-xs font-medium text-pink-200/75">คริสตัลในคลัง</p>
+                    <p id="statCrystal" class="text-2xl font-extrabold text-fuchsia-300 mt-1">0</p>
+                </div>
+                <div class="vault-card rounded-2xl p-4 sm:p-5 border-pink-500/30">
+                    <p class="text-xs font-medium text-pink-200/75">รายการของทั้งหมด</p>
+                    <p id="statItemCount" class="text-2xl font-extrabold text-pink-200 mt-1">12 รายการ</p>
+                </div>
+            </div>
+
+            <!-- Vault Action Bar -->
+            <div class="vault-card rounded-2xl p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-3 border-pink-500/30">
+                <div class="relative flex-grow max-w-md">
+                    <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-pink-300/60 text-xs"></i>
+                    <input type="text" id="vaultSearchInput" oninput="renderInventory()" placeholder="ค้นหารายการของในคลัง..."
+                        class="w-full bg-[#12060e] border border-pink-900/80 focus:border-pink-500 rounded-xl pl-9 pr-3.5 py-2 text-xs sm:text-sm text-white focus:outline-none" />
+                </div>
+
+                <div class="flex flex-wrap gap-2">
+                    <button type="button" onclick="openTransactionModal('deposit')"
+                        class="px-4 py-2 rounded-xl bg-pink-500 hover:bg-pink-400 text-white font-bold text-xs sm:text-sm flex items-center gap-1.5 shadow-lg shadow-pink-500/25 transition">
+                        <i class="fa-solid fa-plus"></i>
+                        <span>ฝากของเข้าคลัง</span>
+                    </button>
+                    <button type="button" onclick="openTransactionModal('withdraw')"
+                        class="px-4 py-2 rounded-xl bg-[#12060e] hover:bg-pink-950/80 text-pink-200 border border-pink-500/35 font-semibold text-xs sm:text-sm flex items-center gap-1.5 transition">
+                        <i class="fa-solid fa-minus"></i>
+                        <span>เบิกของออก</span>
+                    </button>
+                    <button type="button" onclick="copyDiscordSummary('vault')"
+                        class="px-3.5 py-2 rounded-xl bg-fuchsia-600/25 hover:bg-fuchsia-600 text-fuchsia-200 hover:text-white border border-fuchsia-500/40 font-semibold text-xs sm:text-sm flex items-center gap-1.5 transition">
+                        <i class="fa-brands fa-discord"></i>
+                        <span>คัดลอกสรุปคลัง</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Inventory Grid -->
+            <div id="inventoryGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4"></div>
+        </section>
+
+        <!-- ==================== TAB 2: WEEKLY DELIVERY ==================== -->
+        <section id="section-weekly" class="main-section hidden space-y-6">
+            <div class="vault-card rounded-2xl p-5 sm:p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-pink-500/35">
+                <div class="space-y-1">
+                    <div class="flex items-center gap-2 text-pink-300 text-xs font-bold uppercase tracking-wider">
+                        <i class="fa-solid fa-calendar-check"></i>
+                        <span id="weeklyCycleBadge">รอบสัปดาห์ปัจจุบัน</span>
+                    </div>
+                    <h2 class="text-xl sm:text-2xl font-bold text-white">ส่งของแฟมประจำสัปดาห์</h2>
+                    <p class="text-xs sm:text-sm text-pink-200/75">
+                        ลิมิตต่อคน — เงิน: <span id="weeklyLimitMoneyText" class="text-pink-300 font-bold">50,000</span> •
+                        เหล็ก: <span id="weeklyLimitIronText" class="text-pink-300 font-bold">100</span> •
+                        คริสตัล: <span id="weeklyLimitCrystalText" class="text-pink-300 font-bold">50</span>
+                    </p>
+                </div>
+
+                <div class="flex flex-wrap gap-2">
+                    <button type="button" onclick="openWeeklyQuotaModal()"
+                        class="px-3.5 py-2.5 rounded-xl bg-[#12060e] hover:bg-pink-950/80 text-pink-200 border border-pink-500/35 text-xs sm:text-sm font-semibold flex items-center gap-1.5 transition">
+                        <i class="fa-solid fa-sliders"></i>
+                        <span>ตั้งลิมิต</span>
+                    </button>
+                    <button type="button" onclick="openWeeklyHistoryModal()"
+                        class="px-3.5 py-2.5 rounded-xl bg-[#12060e] hover:bg-pink-950/80 text-pink-200 border border-pink-500/35 text-xs sm:text-sm font-semibold flex items-center gap-1.5 transition">
+                        <i class="fa-solid fa-clock-rotate-left"></i>
+                        <span>ประวัติสัปดาห์ก่อน</span>
+                    </button>
+                    <button type="button" onclick="openWeeklyDeliveryModal()"
+                        class="px-4 py-2.5 rounded-xl bg-pink-500 hover:bg-pink-400 text-white font-bold text-xs sm:text-sm flex items-center gap-1.5 shadow-lg shadow-pink-500/25 transition">
+                        <i class="fa-solid fa-paper-plane"></i>
+                        <span>ส่งของประจำสัปดาห์</span>
+                    </button>
+                    <button type="button" onclick="copyDiscordSummary('weekly')"
+                        class="px-3.5 py-2.5 rounded-xl bg-fuchsia-600/25 hover:bg-fuchsia-600 text-fuchsia-200 hover:text-white border border-fuchsia-500/40 text-xs sm:text-sm font-semibold flex items-center gap-1.5 transition">
+                        <i class="fa-brands fa-discord"></i>
+                        <span>คัดลอกสรุปสัปดาห์</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Weekly Totals -->
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div class="vault-card rounded-2xl p-4 border-pink-500/30">
+                    <p class="text-xs text-pink-200/75">ยอดส่งเงินรวมสัปดาห์นี้</p>
+                    <p id="weeklyTotalMoney" class="text-xl font-extrabold text-pink-300 mt-1">0</p>
+                </div>
+                <div class="vault-card rounded-2xl p-4 border-pink-500/30">
+                    <p class="text-xs text-pink-200/75">ยอดส่งเหล็กรวมสัปดาห์นี้</p>
+                    <p id="weeklyTotalIron" class="text-xl font-extrabold text-white mt-1">0</p>
+                </div>
+                <div class="vault-card rounded-2xl p-4 border-pink-500/30">
+                    <p class="text-xs text-pink-200/75">ยอดส่งคริสตัลรวมสัปดาห์นี้</p>
+                    <p id="weeklyTotalCrystal" class="text-xl font-extrabold text-fuchsia-300 mt-1">0</p>
+                </div>
+            </div>
+
+            <!-- Weekly Member List -->
+            <div class="vault-card rounded-2xl overflow-hidden border-pink-500/30">
+                <div class="px-5 py-3.5 border-b border-pink-950/80 flex items-center justify-between">
+                    <h3 class="text-sm font-bold text-white">รายชื่อและการส่งของรายบุคคล</h3>
+                    <span id="weeklyMemberCount" class="text-xs text-pink-200/70">0 คน</span>
+                </div>
+                <div id="weeklyTableBody" class="divide-y divide-pink-950/60"></div>
+            </div>
+
+            <!-- Weekly Submission History with Proof Images -->
+            <div class="vault-card rounded-2xl overflow-hidden border-pink-500/30">
+                <div class="px-5 py-3.5 border-b border-pink-950/80 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div>
+                        <h3 class="text-sm font-bold text-white">ประวัติการส่งของแฟมในสัปดาห์นี้</h3>
+                        <p class="text-xs text-pink-200/70">แสดงรายการส่งของแต่ละครั้งพร้อมรูปหลักฐานที่แนบมา</p>
+                    </div>
+                    <span id="weeklySubmissionCount" class="text-xs text-pink-300 font-semibold">0 รายการ</span>
+                </div>
+                <div id="weeklySubmissionHistoryList" class="divide-y divide-pink-950/60"></div>
+            </div>
+        </section>
+
+        <!-- ==================== TAB 3: EVENT LOOT ==================== -->
+        <section id="section-events" class="main-section hidden space-y-6">
+            <div class="vault-card rounded-2xl p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-pink-500/35">
+                <div>
+                    <div class="flex items-center gap-2 text-pink-300 text-xs font-bold uppercase tracking-wider">
+                        <i class="fa-solid fa-trophy"></i>
+                        <span>EVENT LOOT TRACKER</span>
+                    </div>
+                    <h2 class="text-xl sm:text-2xl font-bold text-white mt-1">ส่งของที่ได้จากกิจกรรม</h2>
+                    <p class="text-xs sm:text-sm text-pink-200/75">ติ๊กเลือกของที่จะส่งได้หลายรายการในรอบเดียว ระบบรวมเป็นการ์ดเดียวให้อัตโนมัติ</p>
+                </div>
+                <div class="flex flex-wrap gap-2">
+                    <button type="button" onclick="openEventLootModal()"
+                        class="px-4 py-2.5 rounded-xl bg-pink-500 hover:bg-pink-400 text-white font-bold text-xs sm:text-sm flex items-center gap-1.5 shadow-lg shadow-pink-500/25 transition">
+                        <i class="fa-solid fa-plus"></i>
+                        <span>ส่งของจากกิจกรรม</span>
+                    </button>
+                    <button type="button" onclick="copyDiscordSummary('events')"
+                        class="px-3.5 py-2.5 rounded-xl bg-fuchsia-600/25 hover:bg-fuchsia-600 text-fuchsia-200 hover:text-white border border-fuchsia-500/40 text-xs sm:text-sm font-semibold flex items-center gap-1.5 transition">
+                        <i class="fa-brands fa-discord"></i>
+                        <span>คัดลอกสรุปกิจกรรม</span>
+                    </button>
+                </div>
+            </div>
+
+            <div id="eventLootsGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+        </section>
+
+        <!-- ==================== TAB 4: AUDIT LOGS ==================== -->
+        <section id="section-logs" class="main-section hidden space-y-4">
+            <div class="vault-card rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-pink-500/35">
+                <div>
+                    <h2 class="text-xl font-bold text-white">ประวัติการเข้า-ออกคลัง</h2>
+                    <p class="text-xs sm:text-sm text-pink-200/75">บันทึกการฝาก เบิก และส่งของจากกิจกรรมพร้อมรูปหลักฐาน</p>
+                </div>
+                <button type="button" onclick="copyDiscordSummary('logs')"
+                    class="px-3.5 py-2.5 rounded-xl bg-fuchsia-600/25 hover:bg-fuchsia-600 text-fuchsia-200 hover:text-white border border-fuchsia-500/40 text-xs sm:text-sm font-semibold flex items-center gap-1.5 transition self-start sm:self-auto">
+                    <i class="fa-brands fa-discord"></i>
+                    <span>คัดลอกสรุปประวัติ</span>
+                </button>
+            </div>
+
+            <div class="vault-card rounded-2xl overflow-x-auto border-pink-500/30">
+                <table class="w-full text-left border-collapse min-w-[640px]">
+                    <thead>
+                        <tr class="border-b border-pink-950/80 text-[11px] uppercase tracking-wider text-pink-300/80 bg-[#12060e]/60">
+                            <th class="py-3 px-4">เวลา</th>
+                            <th class="py-3 px-4">ผู้ทำรายการ</th>
+                            <th class="py-3 px-4">ประเภท</th>
+                            <th class="py-3 px-4">รายการ</th>
+                            <th class="py-3 px-4">จำนวน</th>
+                            <th class="py-3 px-4">หมายเหตุ / หลักฐาน</th>
+                        </tr>
+                    </thead>
+                    <tbody id="auditLogsBody" class="divide-y divide-pink-950/60 text-xs sm:text-sm"></tbody>
+                </table>
+            </div>
+        </section>
+    </div>
+
+    <!-- ==================== MODALS ==================== -->
+
+    <!-- Transaction Modal (Deposit / Withdraw) -->
+    <div id="transactionModal" class="modal-backdrop fixed inset-0 z-50 items-center justify-center bg-black/80 backdrop-blur-sm p-4" aria-hidden="true">
+        <div class="vault-card bg-[#1d0a17] border border-pink-500/40 rounded-2xl max-w-md w-full p-6 space-y-4 shadow-2xl max-h-[92vh] overflow-y-auto">
+            <div class="flex items-center justify-between border-b border-pink-950 pb-3">
+                <h3 id="txModalTitle" class="text-lg font-bold text-white">ฝากของเข้าคลัง</h3>
+                <button type="button" onclick="closeModal('transactionModal')" class="text-pink-200/70 hover:text-white">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+
+            <form onsubmit="submitTransaction(event)" class="space-y-4">
+                <input type="hidden" id="txModeInput" value="deposit" />
+
+                <div class="grid grid-cols-2 gap-2">
+                    <button type="button" id="txBtnDeposit" onclick="setTransactionMode('deposit')"
+                        class="py-2 rounded-xl bg-pink-600 text-white text-xs sm:text-sm font-bold transition">
+                        + ฝากเข้าคลัง
+                    </button>
+                    <button type="button" id="txBtnWithdraw" onclick="setTransactionMode('withdraw')"
+                        class="py-2 rounded-xl bg-[#12060e] text-pink-200/80 border border-pink-900/80 text-xs sm:text-sm font-bold transition">
+                        - เบิกออกจากคลัง
+                    </button>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-medium text-pink-200/80 mb-1">เลือกรายการสิ่งของ *</label>
+                    <select id="txItemSelect" onchange="updateTxCurrentBalanceHint()"
+                        class="w-full bg-[#12060e] border border-pink-900/80 focus:border-pink-500 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none"></select>
+                    <p id="txCurrentBalanceHint" class="text-xs text-pink-300 mt-1">คงเหลือในคลัง: 0</p>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-medium text-pink-200/80 mb-1">จำนวน *</label>
+                        <input type="number" id="txQtyInput" min="1" step="1" required placeholder="0"
+                            class="w-full bg-[#12060e] border border-pink-900/80 focus:border-pink-500 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none" />
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-pink-200/80 mb-1">ผู้ทำรายการ *</label>
+                        <input type="text" id="txActorInput" list="memberNameDatalist" required placeholder="ชื่อสมาชิก"
+                            class="w-full bg-[#12060e] border border-pink-900/80 focus:border-pink-500 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none" />
+                        <select id="txActorSelect" onchange="syncActorFieldFromSelect('tx')"
+                            class="hidden w-full bg-[#12060e] border border-pink-900/80 focus:border-pink-500 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none"></select>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-medium text-pink-200/80 mb-1">หมายเหตุ</label>
+                    <input type="text" id="txNoteInput" placeholder="เช่น ส่งของรอบบ่าย, เบิกใช้สงคราม"
+                        class="w-full bg-[#12060e] border border-pink-900/80 focus:border-pink-500 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none" />
+                </div>
+
+                <div class="bg-[#12060e]/90 border border-pink-950/90 rounded-xl p-3 space-y-2">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-semibold text-pink-200">แนบรูปหลักฐาน (เลือกได้หลายรูป)</span>
+                        <button type="button" onclick="clearAttachmentField('tx')" class="text-[11px] text-pink-300/70 hover:text-rose-300">ล้างรูป</button>
+                    </div>
+                    <input type="file" id="txImageFileInput" accept="image/*" multiple onchange="handleImageFileChange(event, 'tx')"
+                        class="block w-full text-xs text-pink-200/80 file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-pink-600/25 file:text-pink-200 hover:file:bg-pink-600/40" />
+                    <div class="flex gap-2">
+                        <input type="url" id="txImageUrlInput" placeholder="หรือวางลิงก์รูปภาพ https://..."
+                            class="flex-grow bg-[#1d0a17] border border-pink-900/80 rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none" />
+                        <button type="button" onclick="addImageUrlToState('tx')"
+                            class="px-3 py-1.5 rounded-lg bg-pink-600/25 hover:bg-pink-600 text-pink-200 hover:text-white border border-pink-500/40 text-xs font-semibold shrink-0">+ เพิ่มลิงก์</button>
+                    </div>
+                    <input type="hidden" id="txImageDataInput" value="[]" />
+                    <div id="txImagePreviewWrap" class="hidden pt-1">
+                        <div id="txImagePreviewThumb" class="flex flex-wrap gap-2"></div>
+                    </div>
+                </div>
+
+                <div class="flex justify-end gap-2 pt-2">
+                    <button type="button" onclick="closeModal('transactionModal')" class="px-4 py-2 rounded-xl bg-[#12060e] hover:bg-pink-950/60 text-pink-200/80 text-sm">ยกเลิก</button>
+                    <button type="submit" id="txSubmitBtn" class="px-5 py-2 rounded-xl bg-pink-600 hover:bg-pink-500 text-white font-semibold text-sm">ยืนยันฝากเข้า</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Weekly Quota Modal -->
+    <div id="weeklyQuotaModal" class="modal-backdrop fixed inset-0 z-50 items-center justify-center bg-black/80 backdrop-blur-sm p-4" aria-hidden="true">
+        <div class="vault-card bg-[#1d0a17] border border-pink-500/40 rounded-2xl max-w-md w-full p-6 space-y-4 shadow-2xl">
+            <div class="flex items-center justify-between border-b border-pink-950 pb-3">
+                <h3 class="text-lg font-bold text-white">ตั้งสัปดาห์และลิมิตส่งของ</h3>
+                <button type="button" onclick="closeModal('weeklyQuotaModal')" class="text-pink-200/70 hover:text-white">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+            <form onsubmit="submitWeeklyQuota(event)" class="space-y-3.5">
+                <div>
+                    <label class="block text-xs font-medium text-pink-200/80 mb-1">ชื่อรอบสัปดาห์ *</label>
+                    <input type="text" id="quotaCycleNameInput" required placeholder="เช่น สัปดาห์ที่ 1 (7 - 13 ธ.ค.)"
+                        class="w-full bg-[#12060e] border border-pink-900/80 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none" />
+                    <div class="flex flex-wrap gap-1.5 mt-2">
+                        <button type="button" onclick="setQuickWeekPreset('สัปดาห์ที่ 1')"
+                            class="px-2.5 py-1 rounded-lg bg-[#12060e] hover:bg-pink-950/80 text-pink-200 border border-pink-500/25 text-[11px] font-semibold transition">สัปดาห์ที่ 1</button>
+                        <button type="button" onclick="setQuickWeekPreset('สัปดาห์ที่ 2')"
+                            class="px-2.5 py-1 rounded-lg bg-[#12060e] hover:bg-pink-950/80 text-pink-200 border border-pink-500/25 text-[11px] font-semibold transition">สัปดาห์ที่ 2</button>
+                        <button type="button" onclick="setQuickWeekPreset('สัปดาห์ที่ 3')"
+                            class="px-2.5 py-1 rounded-lg bg-[#12060e] hover:bg-pink-950/80 text-pink-200 border border-pink-500/25 text-[11px] font-semibold transition">สัปดาห์ที่ 3</button>
+                        <button type="button" onclick="setQuickWeekPreset('สัปดาห์ที่ 4')"
+                            class="px-2.5 py-1 rounded-lg bg-[#12060e] hover:bg-pink-950/80 text-pink-200 border border-pink-500/25 text-[11px] font-semibold transition">สัปดาห์ที่ 4</button>
+                        <button type="button" onclick="setQuickWeekPreset('สัปดาห์ที่ 5')"
+                            class="px-2.5 py-1 rounded-lg bg-[#12060e] hover:bg-pink-950/80 text-pink-200 border border-pink-500/25 text-[11px] font-semibold transition">สัปดาห์ที่ 5</button>
+                    </div>
+                    <div id="quotaArchivedWeeksWrap" class="hidden mt-2.5 pt-2.5 border-t border-pink-950/80">
+                        <p class="text-[11px] text-pink-200/75 mb-1.5">สลับไปดู/เปิดสัปดาห์ที่เคยบันทึกไว้:</p>
+                        <div id="quotaArchivedWeeksList" class="flex flex-wrap gap-1.5"></div>
+                    </div>
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-medium text-pink-200/80 mb-1">วันที่เริ่มสัปดาห์</label>
+                        <input type="date" id="quotaStartDateInput"
+                            class="w-full bg-[#12060e] border border-pink-900/80 rounded-xl px-3 py-2 text-xs text-white focus:outline-none" />
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-pink-200/80 mb-1">วันที่สิ้นสุดสัปดาห์</label>
+                        <input type="date" id="quotaEndDateInput"
+                            class="w-full bg-[#12060e] border border-pink-900/80 rounded-xl px-3 py-2 text-xs text-white focus:outline-none" />
+                    </div>
+                </div>
+                <label class="flex items-center gap-2 text-xs text-pink-200/85 cursor-pointer bg-[#12060e]/80 border border-pink-950/90 rounded-xl p-2.5">
+                    <input type="checkbox" id="quotaResetMembersCheckbox" onchange="toggleQuotaResetPreview()" class="w-4 h-4 accent-pink-500 rounded" />
+                    <span>เริ่มรอบสัปดาห์ใหม่ (เก็บยอดสัปดาห์นี้เข้าประวัติและรีเซ็ตยอดส่งของสมาชิกทุกคน)</span>
+                </label>
+                <div id="quotaResetPreviewBox" class="hidden bg-pink-950/40 border border-pink-500/35 rounded-xl p-3 text-[11px] text-pink-100 space-y-1">
+                    <p class="font-bold text-pink-300">สรุปข้อมูลที่จะเก็บลงประวัติสัปดาห์ก่อนหน้า:</p>
+                    <p id="quotaResetPreviewSummary"></p>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div>
+                        <label class="block text-xs font-medium text-pink-200/80 mb-1">ลิมิตเงิน / คน</label>
+                        <input type="number" id="quotaMoneyInput" min="0" step="1" required
+                            class="w-full bg-[#12060e] border border-pink-900/80 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none" />
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-pink-200/80 mb-1">ลิมิตเหล็ก / คน (ชิ้น)</label>
+                        <input type="number" id="quotaIronInput" min="0" step="1" required
+                            class="w-full bg-[#12060e] border border-pink-900/80 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none" />
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-pink-200/80 mb-1">ลิมิตคริสตัล / คน (ชิ้น)</label>
+                        <input type="number" id="quotaCrystalInput" min="0" step="1" required
+                            class="w-full bg-[#12060e] border border-pink-900/80 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none" />
+                    </div>
+                </div>
+                <div class="flex justify-end gap-2 pt-2">
+                    <button type="button" onclick="closeModal('weeklyQuotaModal')" class="px-4 py-2 rounded-xl bg-[#12060e] text-pink-200/80 text-sm">ยกเลิก</button>
+                    <button type="submit" class="px-5 py-2 rounded-xl bg-pink-600 hover:bg-pink-500 text-white font-semibold text-sm">บันทึกสัปดาห์และลิมิต</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Weekly History Modal -->
+    <div id="weeklyHistoryModal" class="modal-backdrop fixed inset-0 z-50 items-center justify-center bg-black/80 backdrop-blur-sm p-4" aria-hidden="true">
+        <div class="vault-card bg-[#1d0a17] border border-pink-500/40 rounded-2xl max-w-2xl w-full p-6 space-y-4 shadow-2xl max-h-[90vh] overflow-y-auto">
+            <div class="flex items-center justify-between border-b border-pink-950 pb-3">
+                <div>
+                    <h3 class="text-lg font-bold text-white">ประวัติการส่งของสัปดาห์ก่อนหน้า</h3>
+                    <p class="text-xs text-pink-200/70">เลือกสัปดาห์ที่ต้องการดูยอดส่งของรายบุคคลและยอดรวม</p>
+                </div>
+                <button type="button" onclick="closeModal('weeklyHistoryModal')" class="text-pink-200/70 hover:text-white">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+
+            <div id="weeklyHistorySelectWrap" class="hidden space-y-1.5">
+                <label for="weeklyHistorySelect" class="block text-xs font-semibold text-pink-200/85">เลือกดูประวัติสัปดาห์ที่</label>
+                <select id="weeklyHistorySelect" onchange="renderWeeklyHistoryModal()"
+                    class="w-full bg-[#12060e] border border-pink-900/80 focus:border-pink-500 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-white focus:outline-none"></select>
+            </div>
+
+            <div id="weeklyHistoryList" class="space-y-3"></div>
+
+            <div class="flex justify-end pt-2">
+                <button type="button" onclick="closeModal('weeklyHistoryModal')" class="px-4 py-2 rounded-xl bg-pink-600 hover:bg-pink-500 text-white text-xs sm:text-sm font-semibold">ปิดหน้าต่าง</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Weekly Delivery Modal -->
+    <div id="weeklyDeliveryModal" class="modal-backdrop fixed inset-0 z-50 items-center justify-center bg-black/80 backdrop-blur-sm p-4" aria-hidden="true">
+        <div class="vault-card bg-[#1d0a17] border border-pink-500/40 rounded-2xl max-w-lg w-full p-6 space-y-4 shadow-2xl max-h-[92vh] overflow-y-auto">
+            <div class="flex items-center justify-between border-b border-pink-950 pb-3">
+                <div>
+                    <h3 class="text-lg font-bold text-white">บันทึกส่งของแฟมประจำสัปดาห์</h3>
+                    <p class="text-xs text-pink-200/70">
+                        ลิมิตต่อคน — เงิน: <span id="wkModalLimitMoney" class="text-pink-300 font-semibold">0</span> •
+                        เหล็ก: <span id="wkModalLimitIron" class="text-pink-300 font-semibold">0</span> •
+                        คริสตัล: <span id="wkModalLimitCrystal" class="text-pink-300 font-semibold">0</span>
+                    </p>
+                </div>
+                <button type="button" onclick="closeModal('weeklyDeliveryModal')" class="text-pink-200/70 hover:text-white">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+
+            <form onsubmit="submitWeeklyDelivery(event)" class="space-y-3.5">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-medium text-pink-200/80 mb-1">ชื่อสมาชิก *</label>
+                        <input type="text" id="wkMemberInput" list="memberNameDatalist" required placeholder="กรอกชื่อสมาชิก"
+                            class="w-full bg-[#12060e] border border-pink-900/80 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none" />
+                        <select id="wkMemberSelect" onchange="syncActorFieldFromSelect('wk')"
+                            class="hidden w-full bg-[#12060e] border border-pink-900/80 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none"></select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-pink-200/80 mb-1">รูปแบบการบันทึก</label>
+                        <select id="wkSaveModeSelect"
+                            class="w-full bg-[#12060e] border border-pink-900/80 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none">
+                            <option value="add">+ บวกเพิ่มจากยอดเดิม</option>
+                            <option value="set">= ตั้งยอดใหม่ทับของเดิม</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div>
+                        <label class="block text-xs font-medium text-pink-200/80 mb-1">ยอดเงินที่ส่ง</label>
+                        <input type="number" id="wkMoneyInput" min="0" step="1" value="0"
+                            class="w-full bg-[#12060e] border border-pink-900/80 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none" />
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-pink-200/80 mb-1">เหล็กที่ส่ง (ชิ้น)</label>
+                        <input type="number" id="wkIronInput" min="0" step="1" value="0"
+                            class="w-full bg-[#12060e] border border-pink-900/80 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none" />
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-pink-200/80 mb-1">คริสตัลที่ส่ง (ชิ้น)</label>
+                        <input type="number" id="wkCrystalInput" min="0" step="1" value="0"
+                            class="w-full bg-[#12060e] border border-pink-900/80 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none" />
+                    </div>
+                </div>
+
+                <div class="bg-[#12060e]/90 border border-pink-950/90 rounded-xl p-3 space-y-2">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-semibold text-pink-200">แนบรูปหลักฐานส่งของประจำสัปดาห์</span>
+                        <button type="button" onclick="clearAttachmentField('wk')" class="text-[11px] text-pink-300/70 hover:text-rose-300">ล้างรูป</button>
+                    </div>
+                    <input type="file" id="wkImageFileInput" accept="image/*" multiple onchange="handleImageFileChange(event, 'wk')"
+                        class="block w-full text-xs text-pink-200/80 file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-pink-600/25 file:text-pink-200 hover:file:bg-pink-600/40" />
+                    <div class="flex gap-2">
+                        <input type="url" id="wkImageUrlInput" placeholder="หรือวางลิงก์รูปภาพ https://..."
+                            class="flex-grow bg-[#1d0a17] border border-pink-900/80 rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none" />
+                        <button type="button" onclick="addImageUrlToState('wk')"
+                            class="px-3 py-1.5 rounded-lg bg-pink-600/25 hover:bg-pink-600 text-pink-200 hover:text-white border border-pink-500/40 text-xs font-semibold shrink-0">+ เพิ่มลิงก์</button>
+                    </div>
+                    <input type="hidden" id="wkImageDataInput" value="[]" />
+                    <div id="wkImagePreviewWrap" class="hidden pt-1">
+                        <div id="wkImagePreviewThumb" class="flex flex-wrap gap-2"></div>
+                    </div>
+                </div>
+
+                <div class="flex justify-end gap-2 pt-2">
+                    <button type="button" onclick="closeModal('weeklyDeliveryModal')" class="px-4 py-2 rounded-xl bg-[#12060e] text-pink-200/80 text-sm">ยกเลิก</button>
+                    <button type="submit" class="px-5 py-2 rounded-xl bg-pink-600 hover:bg-pink-500 text-white font-semibold text-sm">บันทึกส่งของ</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Event Loot Modal -->
+    <div id="eventLootModal" class="modal-backdrop fixed inset-0 z-50 items-center justify-center bg-black/80 backdrop-blur-sm p-4" aria-hidden="true">
+        <div class="vault-card bg-[#1d0a17] border border-pink-500/40 rounded-2xl max-w-lg w-full p-6 space-y-4 shadow-2xl max-h-[92vh] overflow-y-auto">
+            <div class="flex items-center justify-between border-b border-pink-950 pb-3">
+                <h3 class="text-lg font-bold text-white">ส่งของที่ได้จากกิจกรรม</h3>
+                <button type="button" onclick="closeModal('eventLootModal')" class="text-pink-200/70 hover:text-white">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+            <form onsubmit="submitEventLoot(event)" class="space-y-4">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <div class="flex items-center justify-between gap-1 mb-1">
+                            <label class="block text-xs font-medium text-pink-200/80">ชื่อกิจกรรม *</label>
+                            <button type="button" onclick="toggleCustomEventNameInput()" class="text-[11px] text-pink-300 hover:text-white font-semibold">
+                                + เพิ่มชื่อเอง
+                            </button>
+                        </div>
+                        <select id="evNameSelect" onchange="syncEventNameSelect()"
+                            class="w-full bg-[#12060e] border border-pink-900/80 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none">
+                            <option value="Airdrop">Airdrop</option>
+                            <option value="งัดร้าน">งัดร้าน</option>
+                            <option value="Loot box">Loot box</option>
+                        </select>
+                        <input type="text" id="evNameInput" placeholder="พิมพ์ชื่อกิจกรรมที่ต้องการเพิ่ม..."
+                            class="hidden mt-1.5 w-full bg-[#12060e] border border-pink-500/70 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none" />
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-pink-200/80 mb-1">ผู้ส่งของ *</label>
+                        <input type="text" id="evDelivererInput" list="memberNameDatalist" required placeholder="ชื่อผู้ส่งของ"
+                            class="w-full bg-[#12060e] border border-pink-900/80 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none" />
+                        <select id="evDelivererSelect" onchange="syncActorFieldFromSelect('ev')"
+                            class="hidden w-full bg-[#12060e] border border-pink-900/80 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none"></select>
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-pink-200/80 mb-1">หมายเหตุกิจกรรม</label>
+                    <input type="text" id="evNoteInput" placeholder="รายละเอียดเพิ่มเติม"
+                        class="w-full bg-[#12060e] border border-pink-900/80 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none" />
+                </div>
+                <div class="space-y-2">
+                    <div class="flex items-center justify-between">
+                        <label class="block text-xs font-semibold text-pink-200/90">ติ๊กเลือกของที่ได้จากกิจกรรมและกรอกจำนวน</label>
+                        <div class="flex gap-1.5">
+                            <input type="text" id="evCustomChecklistInput" placeholder="+ เพิ่มรายการของใหม่"
+                                class="bg-[#12060e] border border-pink-900/80 rounded-lg px-2.5 py-1 text-xs text-white focus:outline-none w-36 sm:w-44" />
+                            <button type="button" onclick="addCustomChecklistItem()"
+                                class="px-2.5 py-1 rounded-lg bg-pink-600/30 hover:bg-pink-600 text-pink-200 hover:text-white border border-pink-500/40 text-xs font-semibold">เพิ่ม</button>
+                        </div>
+                    </div>
+                    <div id="evChecklistContainer" class="max-h-56 overflow-y-auto space-y-1.5 bg-[#12060e]/80 border border-pink-950/90 rounded-xl p-2.5"></div>
+                </div>
+                <div class="bg-[#12060e]/90 border border-pink-950/90 rounded-xl p-3 space-y-2">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-semibold text-pink-200">แนบรูปหลักฐานกิจกรรม</span>
+                        <button type="button" onclick="clearAttachmentField('ev')" class="text-[11px] text-pink-300/70 hover:text-rose-300">ล้างรูป</button>
+                    </div>
+                    <input type="file" id="evImageFileInput" accept="image/*" multiple onchange="handleImageFileChange(event, 'ev')"
+                        class="block w-full text-xs text-pink-200/80 file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-pink-600/25 file:text-pink-200 hover:file:bg-pink-600/40" />
+                    <div class="flex gap-2">
+                        <input type="url" id="evImageUrlInput" placeholder="หรือวางลิงก์รูปภาพ https://..."
+                            class="flex-grow bg-[#1d0a17] border border-pink-900/80 rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none" />
+                        <button type="button" onclick="addImageUrlToState('ev')"
+                            class="px-3 py-1.5 rounded-lg bg-pink-600/25 hover:bg-pink-600 text-pink-200 hover:text-white border border-pink-500/40 text-xs font-semibold shrink-0">+ เพิ่มลิงก์</button>
+                    </div>
+                    <input type="hidden" id="evImageDataInput" value="[]" />
+                    <div id="evImagePreviewWrap" class="hidden pt-1">
+                        <div id="evImagePreviewThumb" class="flex flex-wrap gap-2"></div>
+                    </div>
+                </div>
+                <div class="flex justify-end gap-2 pt-2">
+                    <button type="button" onclick="closeModal('eventLootModal')" class="px-4 py-2 rounded-xl bg-[#12060e] text-pink-200/80 text-sm">ยกเลิก</button>
+                    <button type="submit" class="px-5 py-2 rounded-xl bg-pink-600 hover:bg-pink-500 text-white font-semibold text-sm">บันทึกส่งของกิจกรรม</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Settings Modal -->
+    <div id="settingsModal" class="modal-backdrop fixed inset-0 z-50 items-center justify-center bg-black/80 backdrop-blur-sm p-4" aria-hidden="true">
+        <div class="vault-card bg-[#1d0a17] border border-pink-500/40 rounded-2xl max-w-md w-full p-6 space-y-4 shadow-2xl">
+            <div class="flex items-center justify-between border-b border-pink-950 pb-3">
+                <h3 class="text-lg font-bold text-white">ตั้งค่าระบบ</h3>
+                <button type="button" onclick="closeModal('settingsModal')" class="text-pink-200/70 hover:text-white">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+            <div class="space-y-3">
+                <button type="button" onclick="closeModal('settingsModal'); openLoginLogoModal();"
+                    class="w-full py-2.5 px-4 rounded-xl bg-[#12060e] hover:bg-pink-950/80 text-pink-100 border border-pink-500/35 text-xs sm:text-sm font-semibold flex items-center justify-between transition">
+                    <span class="flex items-center gap-2"><i class="fa-solid fa-image text-pink-400"></i>เปลี่ยนโลโก้หน้าล็อกอิน</span>
+                    <i class="fa-solid fa-chevron-right text-xs text-pink-300/70"></i>
+                </button>
+
+                <form onsubmit="saveItemImageSettings(event)" class="space-y-2.5 bg-[#12060e]/70 border border-pink-950 rounded-xl p-3.5">
+                    <div class="flex items-center justify-between">
+                        <p class="text-xs font-bold text-pink-200">เปลี่ยนรูปของในคลัง</p>
+                        <button type="button" onclick="resetSelectedItemImage()" class="text-[11px] text-pink-300/75 hover:text-rose-300">ลบรูปของชิ้นนี้</button>
+                    </div>
+                    <select id="itemImageSelect" onchange="syncItemImageModalPreview()"
+                        class="w-full bg-[#1d0a17] border border-pink-900/80 rounded-lg px-3 py-1.5 text-xs text-white focus:outline-none"></select>
+                    <div class="flex items-center gap-3">
+                        <div id="itemImagePreviewBox" class="w-12 h-12 rounded-xl bg-[#1d0a17] border border-pink-500/35 flex items-center justify-center text-pink-300 text-lg overflow-hidden shrink-0">
+                            <i class="fa-solid fa-box"></i>
+                        </div>
+                        <input type="file" id="itemImageFileInput" accept="image/*" onchange="handleItemImageFileUpload(event)"
+                            class="block w-full text-xs text-pink-200/80 file:mr-2 file:py-1 file:px-2.5 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-pink-600/25 file:text-pink-200" />
+                    </div>
+                    <input type="url" id="itemImageUrlInput" oninput="previewItemImageUrlChange()" placeholder="หรือวางลิงก์รูปภาพของชิ้นนี้ https://..."
+                        class="w-full bg-[#1d0a17] border border-pink-900/80 rounded-lg px-3 py-1.5 text-xs text-white focus:outline-none" />
+                    <div class="flex justify-end pt-0.5">
+                        <button type="submit" class="px-4 py-1.5 rounded-lg bg-pink-600 hover:bg-pink-500 text-white text-xs font-semibold">บันทึกรูปของ</button>
+                    </div>
+                </form>
+
+                <form onsubmit="saveBackgroundSettings(event)" class="space-y-3 bg-[#12060e]/70 border border-pink-950 rounded-xl p-3.5">
+                    <p class="text-xs font-bold text-pink-200">พื้นหลังระบบ</p>
+                    <input type="file" id="bgImageFileInput" accept="image/*" onchange="handleBgFileUpload(event)"
+                        class="block w-full text-xs text-pink-200/80 file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-pink-600/25 file:text-pink-200" />
+                    <input type="url" id="bgImageUrlInput" placeholder="ลิงก์รูปพื้นหลัง https://..."
+                        class="w-full bg-[#1d0a17] border border-pink-900/80 rounded-lg px-3 py-1.5 text-xs text-white focus:outline-none" />
+                    <div>
+                        <div class="flex justify-between text-[11px] text-pink-200/80 mb-1">
+                            <span>ความมืดของฟิล์มพื้นหลัง</span>
+                            <span id="bgOverlayValText">72%</span>
+                        </div>
+                        <input type="range" id="bgOverlayRange" min="10" max="95" value="72" oninput="previewBgOverlay()"
+                            class="w-full accent-pink-500" />
+                    </div>
+                    <div class="flex justify-between gap-2 pt-1">
+                        <button type="button" onclick="resetBackgroundSettings()" class="px-3 py-1.5 rounded-lg bg-[#1d0a17] text-pink-300/80 text-xs">รีเซ็ตพื้นหลัง</button>
+                        <button type="submit" class="px-4 py-1.5 rounded-lg bg-pink-600 hover:bg-pink-500 text-white text-xs font-semibold">บันทึกพื้นหลัง</button>
+                    </div>
+                </form>
+
+                <button type="button" onclick="resetAllVaultData()"
+                    class="w-full py-2.5 px-4 rounded-xl bg-rose-950/60 hover:bg-rose-900 text-rose-200 border border-rose-500/35 text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 transition">
+                    <i class="fa-solid fa-rotate-left"></i>
+                    <span>รีเซ็ตข้อมูลคลังกลับเป็นค่าเริ่มต้น</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Login Logo Modal -->
+    <div id="loginLogoModal" class="modal-backdrop fixed inset-0 z-50 items-center justify-center bg-black/80 backdrop-blur-sm p-4" aria-hidden="true">
+        <div class="vault-card bg-[#1d0a17] border border-pink-500/40 rounded-2xl max-w-md w-full p-6 space-y-4 shadow-2xl">
+            <div class="flex items-center justify-between border-b border-pink-950 pb-3">
+                <h3 class="text-lg font-bold text-white">เปลี่ยนโลโก้หน้าล็อกอิน</h3>
+                <button type="button" onclick="closeModal('loginLogoModal')" class="text-pink-200/70 hover:text-white">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+            <form onsubmit="saveLoginLogoSettings(event)" class="space-y-4">
+                <div class="flex items-center gap-4">
+                    <div id="loginLogoPreviewBox" class="w-16 h-16 rounded-2xl bg-pink-500/20 border border-pink-400/40 flex items-center justify-center text-pink-300 text-2xl overflow-hidden shrink-0">
+                        <i class="fa-solid fa-vault"></i>
+                    </div>
+                    <div class="flex-grow space-y-2">
+                        <label class="block text-xs font-semibold text-pink-200/85">อัปโหลดไฟล์โลโก้</label>
+                        <input type="file" id="loginLogoFileInput" accept="image/*" onchange="handleLoginLogoFileUpload(event)"
+                            class="block w-full text-xs text-pink-200/80 file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-pink-600/25 file:text-pink-200" />
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-pink-200/85 mb-1">หรือวางลิงก์รูปภาพโลโก้</label>
+                    <input type="url" id="loginLogoUrlInput" oninput="previewLoginLogoUrlChange()" placeholder="https://..."
+                        class="w-full bg-[#12060e] border border-pink-900/80 rounded-xl px-3.5 py-2 text-xs text-white focus:outline-none" />
+                </div>
+                <div class="flex justify-between gap-2 pt-2">
+                    <button type="button" onclick="resetLoginLogo()" class="px-3.5 py-2 rounded-xl bg-[#12060e] text-pink-300/80 text-xs font-semibold">ใช้ไอคอนเริ่มต้น</button>
+                    <div class="flex gap-2">
+                        <button type="button" onclick="closeModal('loginLogoModal')" class="px-4 py-2 rounded-xl bg-[#12060e] text-pink-200/80 text-xs">ยกเลิก</button>
+                        <button type="submit" class="px-4 py-2 rounded-xl bg-pink-600 hover:bg-pink-500 text-white text-xs font-semibold">บันทึกโลโก้</button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Datalists for Autocomplete -->
+    <datalist id="memberNameDatalist"></datalist>
+
+    <!-- Proof Image Lightbox Modal -->
+    <div id="imageLightboxModal" class="modal-backdrop fixed inset-0 z-[60] items-center justify-center bg-black/90 backdrop-blur-sm p-4" aria-hidden="true" onclick="closeModal('imageLightboxModal')">
+        <div class="relative max-w-3xl w-full bg-[#1d0a17] border border-pink-500/40 rounded-2xl p-3 sm:p-4 shadow-2xl space-y-2" onclick="event.stopPropagation()">
+            <div class="flex items-center justify-between border-b border-pink-950 pb-2">
+                <span id="lightboxCaption" class="text-xs sm:text-sm font-semibold text-pink-100 truncate">รูปหลักฐาน</span>
+                <button type="button" onclick="closeModal('imageLightboxModal')" class="text-pink-200/70 hover:text-white px-2">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+            <div class="max-h-[75vh] overflow-auto flex items-center justify-center bg-[#12060e] rounded-xl p-2">
+                <img id="lightboxImgEl" src="" alt="Proof preview" class="max-h-[70vh] w-auto max-w-full rounded-lg object-contain" />
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const STORAGE_KEY = 'gang_vault_system_v1';
+        const ADMIN_PASSCODES_BY_USER = {
+            norse: '1109'
+        };
+        const DEFAULT_ADMIN_PASSCODE = '1234';
+
+        let authMode = 'login';
+        let selectedRegisterRole = 'สมาชิก';
+        let activeTab = 'vault';
+
+        function createDefaultState() {
+            return {
+                session: { loggedIn: false, username: '', role: 'สมาชิก' },
+                accounts: [{ username: 'Norse', passcode: '1109', role: 'คนคุม' }],
+                items: [
+                    { id: 'money', name: 'ยอดเงินรวม', qty: 2740000, unit: '', image: '' },
+                    { id: 'iron', name: 'เหล็กรวม', qty: 2100, unit: 'ชิ้น', image: '' },
+                    { id: 'crystal', name: 'คริสตันรวม', qty: 1200, unit: 'ชิ้น', image: '' },
+                    { id: 'cement', name: 'ปูนรวม', qty: 20, unit: 'ชิ้น', image: '' },
+                    { id: 'wire', name: 'สายไฟรวม', qty: 20, unit: 'ชิ้น', image: '' },
+                    { id: 'red_money', name: 'เงินแดงรวม', qty: 678, unit: '', image: '' },
+                    { id: 'weapon_box', name: 'weapon box', qty: 10, unit: 'กล่อง', image: '' },
+                    { id: 'vibe_shard', name: 'เศษไวเบ', qty: 26, unit: 'ชิ้น', image: '' },
+                    { id: 'ruby', name: 'รูบี้', qty: 2, unit: 'ชิ้น', image: '' },
+                    { id: 'ruby_shard', name: 'เศษรูบี้', qty: 5, unit: 'ชิ้น', image: '' },
+                    { id: 'vibe', name: 'ไวเบ', qty: 1, unit: 'ชิ้น', image: '' },
+                    { id: 'emerald', name: 'Emerald', qty: 1, unit: 'ชิ้น', image: '' }
+                ],
+                weekly: {
+                    cycleName: 'สัปดาห์ที่ 1',
+                    startDate: '',
+                    endDate: '',
+                    limits: { money: 50000, iron: 100, crystal: 50 },
+                    members: {},
+                    submissions: [],
+                    history: []
+                },
+                eventLoots: [],
+                logs: [],
+                customChecklist: [],
+                background: { image: '', overlay: 72 },
+                loginLogo: ''
+            };
+        }
+
+        let appState = null;
+
+        function showToast(message, type = 'info') {
+            try {
+                const container = document.getElementById('toastContainer');
+                if (!container) return;
+                const colorMap = {
+                    success: 'bg-emerald-950/95 border-emerald-500/50 text-emerald-200',
+                    error: 'bg-rose-950/95 border-rose-500/50 text-rose-200',
+                    warning: 'bg-amber-950/95 border-amber-500/50 text-amber-200',
+                    info: 'bg-[#22091b]/95 border-pink-500/50 text-pink-100'
+                };
+                const toast = document.createElement('div');
+                toast.className = `px-4 py-3 rounded-xl border text-xs sm:text-sm font-semibold shadow-xl transition ${colorMap[type] || colorMap.info}`;
+                toast.innerText = message;
+                container.appendChild(toast);
+                setTimeout(() => {
+                    toast.style.opacity = '0';
+                    setTimeout(() => toast.remove(), 250);
+                }, 2800);
+            } catch (e) {
+                console.log(message);
+            }
+        }
+
+        function loadState() {
+            const fallback = createDefaultState();
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (!raw) return fallback;
+                const parsed = JSON.parse(raw);
+                if (!parsed || typeof parsed !== 'object') return fallback;
+                return {
+                    ...fallback,
+                    ...parsed,
+                    session: { ...fallback.session, ...(parsed.session || {}) },
+                    accounts: Array.isArray(parsed.accounts) && parsed.accounts.length > 0 ? parsed.accounts : fallback.accounts,
+                    items: Array.isArray(parsed.items) && parsed.items.length > 0 ? parsed.items : fallback.items,
+                    weekly: {
+                        ...fallback.weekly,
+                        ...(parsed.weekly || {}),
+                        limits: { ...fallback.weekly.limits, ...((parsed.weekly && parsed.weekly.limits) || {}) },
+                        members: (parsed.weekly && parsed.weekly.members) || {},
+                        submissions: Array.isArray(parsed.weekly && parsed.weekly.submissions) ? parsed.weekly.submissions : [],
+                        history: Array.isArray(parsed.weekly && parsed.weekly.history) ? parsed.weekly.history : []
+                    },
+                    eventLoots: Array.isArray(parsed.eventLoots) ? parsed.eventLoots : [],
+                    logs: Array.isArray(parsed.logs) ? parsed.logs : [],
+                    customChecklist: Array.isArray(parsed.customChecklist) ? parsed.customChecklist : [],
+                    background: { ...fallback.background, ...(parsed.background || {}) },
+                    loginLogo: typeof parsed.loginLogo === 'string' ? parsed.loginLogo : ''
+                };
+            } catch (e) {
+                return fallback;
+            }
+        }
+
+        function saveState() {
+            try {
+                if (appState) {
+                    localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+                }
+            } catch (e) {
+                console.error('saveState error:', e);
+            }
+        }
+
+        function configureActorField(inputId, selectId, defaultName = '') {
+            const inputEl = document.getElementById(inputId);
+            const selectEl = document.getElementById(selectId);
+            const isSupervisor = Boolean(appState && appState.session && appState.session.role === 'คนคุม');
+            const currentUser = (appState && appState.session && appState.session.username) || defaultName || '';
+
+            if (isSupervisor && selectEl) {
+                const names = new Set();
+                if (currentUser) names.add(currentUser);
+                (appState.accounts || []).forEach(a => a && a.username && names.add(a.username));
+                Object.keys((appState.weekly && appState.weekly.members) || {}).forEach(n => names.add(n));
+                const list = Array.from(names);
+                selectEl.innerHTML = list.map(n => `<option value="${n.replace(/"/g, '&quot;')}">${n}</option>`).join('');
+                if (defaultName && list.includes(defaultName)) {
+                    selectEl.value = defaultName;
+                } else if (currentUser && list.includes(currentUser)) {
+                    selectEl.value = currentUser;
+                }
+                selectEl.classList.remove('hidden');
+                if (inputEl) {
+                    inputEl.classList.add('hidden');
+                    inputEl.required = false;
+                    inputEl.value = selectEl.value || currentUser;
+                }
+            } else {
+                if (selectEl) selectEl.classList.add('hidden');
+                if (inputEl) {
+                    inputEl.classList.remove('hidden');
+                    inputEl.required = true;
+                    inputEl.value = currentUser || defaultName;
+                    inputEl.readOnly = Boolean(currentUser);
+                }
+            }
+        }
+
+        function syncActorFieldFromSelect(prefix) {
+            const map = {
+                tx: ['txActorInput', 'txActorSelect'],
+                wk: ['wkMemberInput', 'wkMemberSelect'],
+                ev: ['evDelivererInput', 'evDelivererSelect']
+            };
+            const pair = map[prefix];
+            if (!pair) return;
+            const inputEl = document.getElementById(pair[0]);
+            const selectEl = document.getElementById(pair[1]);
+            if (inputEl && selectEl) {
+                inputEl.value = selectEl.value;
+            }
+        }
+
+        function resolveActorValue(inputId, selectId) {
+            const isSupervisor = Boolean(appState && appState.session && appState.session.role === 'คนคุม');
+            const selectEl = document.getElementById(selectId);
+            const inputEl = document.getElementById(inputId);
+            if (isSupervisor && selectEl && !selectEl.classList.contains('hidden')) {
+                return (selectEl.value || '').trim();
+            }
+            return (inputEl ? inputEl.value : '').trim();
+        }
+
+        function switchAuthMode(mode) {
+            authMode = mode === 'register' ? 'register' : 'login';
+            const loginBtn = document.getElementById('authModeLoginBtn');
+            const regBtn = document.getElementById('authModeRegisterBtn');
+            const confirmWrap = document.getElementById('confirmPasscodeWrap');
+            const confirmInput = document.getElementById('loginConfirmPasscodeInput');
+            const roleWrap = document.getElementById('registerRoleWrap');
+            const subtitle = document.getElementById('authSubtitle');
+            const submitBtn = document.getElementById('authSubmitBtn');
+
+            if (loginBtn && regBtn) {
+                if (authMode === 'register') {
+                    regBtn.className = 'py-2 rounded-lg text-xs sm:text-sm font-bold bg-pink-600 text-white shadow transition';
+                    loginBtn.className = 'py-2 rounded-lg text-xs sm:text-sm font-bold text-pink-200/80 hover:text-white transition';
+                } else {
+                    loginBtn.className = 'py-2 rounded-lg text-xs sm:text-sm font-bold bg-pink-600 text-white shadow transition';
+                    regBtn.className = 'py-2 rounded-lg text-xs sm:text-sm font-bold text-pink-200/80 hover:text-white transition';
+                }
+            }
+
+            if (confirmWrap && confirmInput) {
+                if (authMode === 'register') {
+                    confirmWrap.classList.remove('hidden');
+                    confirmInput.required = true;
+                } else {
+                    confirmWrap.classList.add('hidden');
+                    confirmInput.required = false;
+                    confirmInput.value = '';
+                }
+            }
+
+            if (roleWrap) {
+                roleWrap.classList.toggle('hidden', authMode !== 'register');
+                if (authMode === 'register') {
+                    selectRegisterRole(selectedRegisterRole);
+                }
+            }
+
+            if (subtitle) {
+                subtitle.innerText = authMode === 'register'
+                    ? 'สร้างบัญชีใหม่และเลือกสถานะสมาชิกหรือคนคุม'
+                    : 'กรอกชื่อผู้ใช้งานและรหัสผ่านเพื่อเข้าใช้งาน';
+            }
+
+            if (submitBtn) {
+                submitBtn.innerHTML = authMode === 'register'
+                    ? '<i class="fa-solid fa-user-plus"></i><span>สมัครสมาชิก</span>'
+                    : '<i class="fa-solid fa-right-to-bracket"></i><span>เข้าสู่ระบบ</span>';
+            }
+        }
+
+        function selectRegisterRole(role) {
+            selectedRegisterRole = role === 'คนคุม' ? 'คนคุม' : 'สมาชิก';
+            const hiddenInput = document.getElementById('registerRoleInput');
+            const memberBtn = document.getElementById('regRoleMemberBtn');
+            const adminBtn = document.getElementById('regRoleAdminBtn');
+
+            if (hiddenInput) hiddenInput.value = selectedRegisterRole;
+
+            if (memberBtn && adminBtn) {
+                if (selectedRegisterRole === 'คนคุม') {
+                    adminBtn.className = 'py-2 rounded-xl text-xs sm:text-sm font-bold bg-pink-600 text-white shadow transition';
+                    memberBtn.className = 'py-2 rounded-xl text-xs sm:text-sm font-bold bg-[#12060e] text-pink-200/80 border border-pink-900/80 hover:text-white transition';
+                } else {
+                    memberBtn.className = 'py-2 rounded-xl text-xs sm:text-sm font-bold bg-pink-600 text-white shadow transition';
+                    adminBtn.className = 'py-2 rounded-xl text-xs sm:text-sm font-bold bg-[#12060e] text-pink-200/80 border border-pink-900/80 hover:text-white transition';
+                }
+            }
+        }
+
+        function handleLoginSubmit(event) {
+            if (event && typeof event.preventDefault === 'function') {
+                event.preventDefault();
+            }
+
+            if (!appState) {
+                appState = loadState();
+            }
+            if (!Array.isArray(appState.accounts)) {
+                appState.accounts = [{ username: 'Norse', passcode: '1109', role: 'คนคุม' }];
+            }
+
+            const usernameEl = document.getElementById('loginUsernameInput');
+            const passcodeEl = document.getElementById('loginPasscodeInput');
+            const confirmEl = document.getElementById('loginConfirmPasscodeInput');
+
+            const username = (usernameEl ? usernameEl.value : '').trim();
+            const passcode = (passcodeEl ? passcodeEl.value : '').trim();
+            const confirmPasscode = (confirmEl ? confirmEl.value : '').trim();
+
+            if (!username) {
+                showToast('กรุณากรอกชื่อผู้ใช้งาน', 'warning');
+                if (usernameEl) usernameEl.focus();
+                return;
+            }
+            if (!passcode) {
+                showToast('กรุณากรอกรหัสผ่าน', 'warning');
+                if (passcodeEl) passcodeEl.focus();
+                return;
+            }
+
+            const userKey = username.toLowerCase();
+
+            if (authMode === 'register') {
+                if (!confirmPasscode) {
+                    showToast('กรุณายืนยันรหัสผ่าน', 'warning');
+                    if (confirmEl) confirmEl.focus();
+                    return;
+                }
+                if (passcode !== confirmPasscode) {
+                    showToast('รหัสผ่านและยืนยันรหัสผ่านไม่ตรงกัน', 'error');
+                    return;
+                }
+
+                const exists = appState.accounts.some(a => String(a.username || '').toLowerCase() === userKey);
+                if (exists) {
+                    showToast('มีชื่อผู้ใช้งานนี้ในระบบแล้ว กรุณาเข้าสู่ระบบ', 'warning');
+                    return;
+                }
+
+                const chosenRole = (document.getElementById('registerRoleInput')?.value === 'คนคุม') ? 'คนคุม' : 'สมาชิก';
+                const expectedAdminPass = ADMIN_PASSCODES_BY_USER[userKey] || DEFAULT_ADMIN_PASSCODE;
+                if (chosenRole === 'คนคุม' && passcode !== expectedAdminPass) {
+                    showToast('รหัสผ่านสำหรับคนคุมไม่ถูกต้อง', 'error');
+                    return;
+                }
+
+                appState.accounts.push({ username, passcode, role: chosenRole });
+                appState.session = { loggedIn: true, username, role: chosenRole };
+                saveState();
+                syncMemberDatalist();
+                syncAuthVisibility();
+                renderAll();
+                showToast(`สมัครสมาชิกสำเร็จ (${username})`, 'success');
+                return;
+            }
+
+            const found = appState.accounts.find(a => String(a.username || '').toLowerCase() === userKey);
+            if (!found) {
+                showToast('ไม่พบบัญชีนี้ กรุณากดสมัครสมาชิกก่อน', 'error');
+                return;
+            }
+            if (String(found.passcode) !== passcode) {
+                showToast('รหัสผ่านไม่ถูกต้อง', 'error');
+                return;
+            }
+
+            appState.session = {
+                loggedIn: true,
+                username: found.username,
+                role: found.role || 'สมาชิก'
+            };
+            saveState();
+            syncMemberDatalist();
+            syncAuthVisibility();
+            renderAll();
+            showToast(`ยินดีต้อนรับ ${found.username}`, 'success');
+        }
+
+        function logoutSession() {
+            if (!appState) appState = loadState();
+            appState.session = { loggedIn: false, username: '', role: 'สมาชิก' };
+            saveState();
+            syncAuthVisibility();
+            showToast('ออกจากระบบแล้ว', 'info');
+        }
+
+        function syncAuthVisibility() {
+            const loggedIn = Boolean(appState && appState.session && appState.session.loggedIn);
+            const loginScreen = document.getElementById('loginScreen');
+            const mainApp = document.getElementById('mainAppContainer');
+            const badge = document.getElementById('sessionBadge');
+
+            if (loginScreen) {
+                loginScreen.classList.toggle('hidden', loggedIn);
+            }
+            if (mainApp) {
+                mainApp.classList.toggle('hidden', !loggedIn);
+            }
+            if (badge && loggedIn) {
+                badge.innerText = appState.session.username || 'ผู้ใช้งาน';
+            }
+        }
+
+        function syncMemberDatalist() {
+            const dl = document.getElementById('memberNameDatalist');
+            if (!dl || !appState) return;
+            const names = new Set();
+            (appState.accounts || []).forEach(a => a.username && names.add(a.username));
+            Object.keys((appState.weekly && appState.weekly.members) || {}).forEach(n => names.add(n));
+            dl.innerHTML = Array.from(names).map(n => `<option value="${n}"></option>`).join('');
+        }
+
+        function switchMainTab(tabId) {
+            activeTab = tabId;
+            const tabs = ['vault', 'weekly', 'events', 'logs'];
+            tabs.forEach(t => {
+                const btn = document.getElementById(`tab-${t}`);
+                const sec = document.getElementById(`section-${t}`);
+                if (btn) {
+                    btn.className = t === tabId
+                        ? 'main-tab-btn px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold flex items-center gap-2 bg-pink-600 text-white shadow transition'
+                        : 'main-tab-btn px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold flex items-center gap-2 text-pink-200/80 hover:text-white hover:bg-pink-950/60 transition';
+                }
+                if (sec) {
+                    sec.classList.toggle('hidden', t !== tabId);
+                }
+            });
+        }
+
+        function openModal(id) {
+            const el = document.getElementById(id);
+            if (!el) return;
+            el.classList.add('open');
+            el.setAttribute('aria-hidden', 'false');
+        }
+
+        function closeModal(id) {
+            const el = document.getElementById(id);
+            if (!el) return;
+            el.classList.remove('open');
+            el.setAttribute('aria-hidden', 'true');
+        }
+
+        function openImageLightbox(src, caption = 'รูปหลักฐาน') {
+            if (!src) return;
+            const imgEl = document.getElementById('lightboxImgEl');
+            const capEl = document.getElementById('lightboxCaption');
+            if (imgEl) imgEl.src = src;
+            if (capEl) capEl.innerText = caption || 'รูปหลักฐาน';
+            openModal('imageLightboxModal');
+        }
+
+        function applyBackground() {
+            const layer = document.getElementById('customBgLayer');
+            const overlay = document.getElementById('customBgOverlay');
+            const bg = (appState && appState.background) || { image: '', overlay: 72 };
+            if (layer) {
+                if (bg.image) {
+                    layer.style.backgroundImage = `url("${bg.image}")`;
+                } else {
+                    layer.style.backgroundImage = 'radial-gradient(circle at top right, rgba(236, 72, 153, 0.22), transparent 45%), radial-gradient(circle at bottom left, rgba(219, 39, 119, 0.2), transparent 45%), linear-gradient(160deg, #1a0615 0%, #12040e 55%, #1f0718 100%)';
+                }
+            }
+            if (overlay) {
+                const alpha = Math.max(0.1, Math.min(0.95, (Number(bg.overlay) || 72) / 100));
+                overlay.style.backgroundColor = `rgba(18, 4, 14, ${alpha})`;
+            }
+            applyLoginLogo();
+        }
+
+        function applyLoginLogo() {
+            const box = document.getElementById('loginLogoContainer');
+            if (!box) return;
+            const logo = appState && appState.loginLogo ? appState.loginLogo : '';
+            if (logo) {
+                box.innerHTML = `<img src="${logo}" alt="Login Logo" class="w-full h-full object-cover" onerror="this.parentElement.innerHTML='<i class=\\'fa-solid fa-vault\\'></i>'" />`;
+            } else {
+                box.innerHTML = `<i class="fa-solid fa-vault"></i>`;
+            }
+        }
+
+        function openLoginLogoModal() {
+            const currentLogo = (appState && appState.loginLogo) || '';
+            const urlInput = document.getElementById('loginLogoUrlInput');
+            const fileInput = document.getElementById('loginLogoFileInput');
+            const prev = document.getElementById('loginLogoPreviewBox');
+            if (urlInput) urlInput.value = currentLogo && !currentLogo.startsWith('data:') ? currentLogo : '';
+            if (fileInput) fileInput.value = '';
+            if (prev) {
+                prev.dataset.tempLogo = currentLogo;
+                prev.innerHTML = currentLogo
+                    ? `<img src="${currentLogo}" alt="Logo Preview" class="w-full h-full object-cover" />`
+                    : `<i class="fa-solid fa-vault"></i>`;
+            }
+            openModal('loginLogoModal');
+        }
+
+        function handleLoginLogoFileUpload(event) {
+            const file = event.target.files?.[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = () => {
+                if (typeof reader.result === 'string') {
+                    const prev = document.getElementById('loginLogoPreviewBox');
+                    if (prev) {
+                        prev.dataset.tempLogo = reader.result;
+                        prev.innerHTML = `<img src="${reader.result}" alt="Logo Preview" class="w-full h-full object-cover" />`;
+                    }
+                }
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function previewLoginLogoUrlChange() {
+            const url = (document.getElementById('loginLogoUrlInput')?.value || '').trim();
+            const prev = document.getElementById('loginLogoPreviewBox');
+            if (prev) {
+                prev.dataset.tempLogo = url;
+                prev.innerHTML = url
+                    ? `<img src="${url}" alt="Logo Preview" class="w-full h-full object-cover" />`
+                    : `<i class="fa-solid fa-vault"></i>`;
+            }
+        }
+
+        function resetLoginLogo() {
+            const urlInput = document.getElementById('loginLogoUrlInput');
+            const fileInput = document.getElementById('loginLogoFileInput');
+            const prev = document.getElementById('loginLogoPreviewBox');
+            if (urlInput) urlInput.value = '';
+            if (fileInput) fileInput.value = '';
+            if (prev) {
+                prev.dataset.tempLogo = '';
+                prev.innerHTML = `<i class="fa-solid fa-vault"></i>`;
+            }
+        }
+
+        function saveLoginLogoSettings(event) {
+            event.preventDefault();
+            if (!appState) appState = loadState();
+            const prev = document.getElementById('loginLogoPreviewBox');
+            const urlVal = (document.getElementById('loginLogoUrlInput')?.value || '').trim();
+            const logo = prev?.dataset.tempLogo !== undefined ? prev.dataset.tempLogo : (urlVal || appState.loginLogo || '');
+            appState.loginLogo = logo;
+            saveState();
+            applyLoginLogo();
+            closeModal('loginLogoModal');
+            showToast('บันทึกโลโก้หน้าล็อกอินเรียบร้อยแล้ว', 'success');
+        }
+
+        function renderInventory() {
+            const grid = document.getElementById('inventoryGrid');
+            if (!grid || !appState) return;
+            const q = (document.getElementById('vaultSearchInput')?.value || '').trim().toLowerCase();
+            const items = (appState.items || []).filter(it => !q || it.name.toLowerCase().includes(q));
+
+            const findQty = id => Number((appState.items.find(x => x.id === id) || {}).qty || 0);
+            const statMoney = document.getElementById('statMoney');
+            const statIron = document.getElementById('statIron');
+            const statCrystal = document.getElementById('statCrystal');
+            const statCount = document.getElementById('statItemCount');
+            if (statMoney) statMoney.innerText = findQty('money').toLocaleString();
+            if (statIron) statIron.innerText = findQty('iron').toLocaleString();
+            if (statCrystal) statCrystal.innerText = findQty('crystal').toLocaleString();
+            if (statCount) statCount.innerText = `${(appState.items || []).length} รายการ`;
+
+            grid.innerHTML = items.map(item => {
+                const mediaHtml = item.image
+                    ? `<img src="${item.image}" alt="${item.name}" class="w-full h-full object-cover" onerror="this.src='https://placehold.co/160x160/2a0a21/f9a8d4?text=ITEM'" />`
+                    : `<div class="w-full h-full flex items-center justify-center bg-pink-500/15 text-pink-300 text-2xl"><i class="fa-solid fa-box"></i></div>`;
+
+                return `
+                    <div class="vault-card rounded-2xl p-4 border-pink-500/30 flex items-center justify-between gap-3">
+                        <div class="flex items-center gap-3 min-w-0">
+                            <div class="w-14 h-14 rounded-xl overflow-hidden border border-pink-500/35 shrink-0 bg-[#12060e]">
+                                ${mediaHtml}
+                            </div>
+                            <div class="min-w-0">
+                                <p class="text-sm font-bold text-white truncate">${item.name}</p>
+                                <p class="text-lg font-extrabold text-pink-300">${Number(item.qty || 0).toLocaleString()} <span class="text-xs font-normal text-pink-200/70">${item.unit || ''}</span></p>
+                            </div>
+                        </div>
+                        <button type="button" onclick="openTransactionModal('deposit', '${item.id}')"
+                            class="px-3 py-2 rounded-xl bg-pink-500/20 hover:bg-pink-500 text-pink-200 hover:text-white border border-pink-500/40 text-xs font-bold shrink-0 transition">
+                            + ฝาก
+                        </button>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function openTransactionModal(mode = 'deposit', itemId = '') {
+            if (!appState) return;
+            setTransactionMode(mode);
+            const sel = document.getElementById('txItemSelect');
+            if (sel) {
+                sel.innerHTML = (appState.items || []).map(it => `<option value="${it.id}">${it.name} (${it.unit || 'ชิ้น'})</option>`).join('');
+                if (itemId) sel.value = itemId;
+            }
+            configureActorField('txActorInput', 'txActorSelect', appState.session?.username || '');
+            const qtyInput = document.getElementById('txQtyInput');
+            if (qtyInput) qtyInput.value = '';
+            const noteInput = document.getElementById('txNoteInput');
+            if (noteInput) noteInput.value = '';
+            clearAttachmentField('tx');
+            updateTxCurrentBalanceHint();
+            openModal('transactionModal');
+        }
+
+        function setTransactionMode(mode) {
+            const txModeInput = document.getElementById('txModeInput');
+            const titleEl = document.getElementById('txModalTitle');
+            const submitBtn = document.getElementById('txSubmitBtn');
+            const depBtn = document.getElementById('txBtnDeposit');
+            const witBtn = document.getElementById('txBtnWithdraw');
+            const isDeposit = mode !== 'withdraw';
+
+            if (txModeInput) txModeInput.value = isDeposit ? 'deposit' : 'withdraw';
+            if (titleEl) titleEl.innerText = isDeposit ? 'ฝากของเข้าคลัง' : 'เบิกของออกจากคลัง';
+            if (submitBtn) submitBtn.innerText = isDeposit ? 'ยืนยันฝากเข้า' : 'ยืนยันเบิกออก';
+            if (depBtn && witBtn) {
+                depBtn.className = isDeposit
+                    ? 'py-2 rounded-xl bg-pink-600 text-white text-xs sm:text-sm font-bold transition'
+                    : 'py-2 rounded-xl bg-[#12060e] text-pink-200/80 border border-pink-900/80 text-xs sm:text-sm font-bold transition';
+                witBtn.className = !isDeposit
+                    ? 'py-2 rounded-xl bg-rose-600 text-white text-xs sm:text-sm font-bold transition'
+                    : 'py-2 rounded-xl bg-[#12060e] text-pink-200/80 border border-pink-900/80 text-xs sm:text-sm font-bold transition';
+            }
+        }
+
+        function updateTxCurrentBalanceHint() {
+            const sel = document.getElementById('txItemSelect');
+            const hint = document.getElementById('txCurrentBalanceHint');
+            if (!sel || !hint || !appState) return;
+            const item = (appState.items || []).find(i => i.id === sel.value);
+            hint.innerText = item ? `คงเหลือในคลัง: ${Number(item.qty || 0).toLocaleString()} ${item.unit || ''}` : 'คงเหลือในคลัง: 0';
+        }
+
+        function submitTransaction(event) {
+            event.preventDefault();
+            if (!appState) return;
+            const mode = document.getElementById('txModeInput')?.value || 'deposit';
+            const itemId = document.getElementById('txItemSelect')?.value;
+            const qty = Math.floor(Number(document.getElementById('txQtyInput')?.value || 0));
+            const actor = resolveActorValue('txActorInput', 'txActorSelect');
+            const note = (document.getElementById('txNoteInput')?.value || '').trim();
+            const images = JSON.parse(document.getElementById('txImageDataInput')?.value || '[]');
+
+            if (!actor) {
+                showToast('กรุณาระบุชื่อผู้ทำรายการ', 'warning');
+                return;
+            }
+            if (!qty || qty <= 0) {
+                showToast('กรุณากรอกจำนวนให้มากกว่า 0', 'warning');
+                return;
+            }
+
+            const item = (appState.items || []).find(i => i.id === itemId);
+            if (!item) {
+                showToast('ไม่พบรายการสิ่งของที่เลือก', 'error');
+                return;
+            }
+
+            const currentQty = Number(item.qty || 0);
+            if (mode === 'withdraw' && currentQty < qty) {
+                showToast(`ของในคลังไม่พอ (คงเหลือ ${currentQty.toLocaleString()})`, 'error');
+                return;
+            }
+
+            item.qty = mode === 'deposit' ? currentQty + qty : currentQty - qty;
+            appState.logs = appState.logs || [];
+            appState.logs.unshift({
+                id: 'log_' + Date.now(),
+                time: new Date().toLocaleString('th-TH'),
+                actor,
+                type: mode === 'deposit' ? 'ฝากเข้า' : 'เบิกออก',
+                itemName: item.name,
+                qty,
+                unit: item.unit || '',
+                note,
+                images
+            });
+
+            saveState();
+            renderInventory();
+            renderAuditLogs();
+            closeModal('transactionModal');
+            showToast(`${mode === 'deposit' ? 'ฝาก' : 'เบิก'} ${item.name} จำนวน ${qty.toLocaleString()} เรียบร้อยแล้ว`, 'success');
+        }
+
+        function renderWeeklyDelivery() {
+            if (!appState) return;
+            const wk = appState.weekly || { cycleName: 'สัปดาห์ที่ 1', limits: { money: 50000, iron: 100, crystal: 50 }, members: {} };
+            const limits = wk.limits || { money: 50000, iron: 100, crystal: 50 };
+            const membersObj = wk.members || {};
+            const names = Object.keys(membersObj);
+
+            const badge = document.getElementById('weeklyCycleBadge');
+            if (badge) {
+                const dateRange = (wk.startDate || wk.endDate) ? ` (${wk.startDate || '-'} ถึง ${wk.endDate || '-'})` : '';
+                badge.innerText = `${wk.cycleName || 'สัปดาห์ปัจจุบัน'}${dateRange}`;
+            }
+
+            const limM = document.getElementById('weeklyLimitMoneyText');
+            const limI = document.getElementById('weeklyLimitIronText');
+            const limC = document.getElementById('weeklyLimitCrystalText');
+            if (limM) limM.innerText = Number(limits.money || 0).toLocaleString();
+            if (limI) limI.innerText = Number(limits.iron || 0).toLocaleString();
+            if (limC) limC.innerText = Number(limits.crystal || 0).toLocaleString();
+
+            let totMoney = 0, totIron = 0, totCrystal = 0;
+            names.forEach(n => {
+                const m = membersObj[n] || {};
+                totMoney += Number(m.money || 0);
+                totIron += Number(m.iron || 0);
+                totCrystal += Number(m.crystal || 0);
+            });
+
+            const wtm = document.getElementById('weeklyTotalMoney');
+            const wti = document.getElementById('weeklyTotalIron');
+            const wtc = document.getElementById('weeklyTotalCrystal');
+            const wmc = document.getElementById('weeklyMemberCount');
+            if (wtm) wtm.innerText = totMoney.toLocaleString();
+            if (wti) wti.innerText = totIron.toLocaleString();
+            if (wtc) wtc.innerText = totCrystal.toLocaleString();
+            if (wmc) wmc.innerText = `${names.length} คน`;
+
+            const tbody = document.getElementById('weeklyTableBody');
+            if (!tbody) return;
+
+            if (names.length === 0) {
+                tbody.innerHTML = `<div class="p-6 text-center text-xs sm:text-sm text-pink-200/70">ยังไม่มีข้อมูลการส่งของในสัปดาห์นี้</div>`;
+                return;
+            }
+
+            tbody.innerHTML = names.map(name => {
+                const m = membersObj[name] || { money: 0, iron: 0, crystal: 0 };
+                const moneyDone = Number(m.money || 0) >= Number(limits.money || 0) && Number(limits.money || 0) > 0;
+                const ironDone = Number(m.iron || 0) >= Number(limits.iron || 0) && Number(limits.iron || 0) > 0;
+                const crystalDone = Number(m.crystal || 0) >= Number(limits.crystal || 0) && Number(limits.crystal || 0) > 0;
+                const allDone = moneyDone && ironDone && crystalDone;
+
+                return `
+                    <div class="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-pink-950/25 transition">
+                        <div class="space-y-1">
+                            <div class="flex items-center gap-2">
+                                <span class="font-bold text-white text-sm">${name}</span>
+                                <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold ${allDone ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/35' : 'bg-pink-500/15 text-pink-200 border border-pink-500/30'}">
+                                    ${allDone ? 'ครบโควต้า' : 'กำลังส่ง'}
+                                </span>
+                            </div>
+                            <div class="flex flex-wrap gap-3 text-xs text-pink-200/80">
+                                <span>เงิน: <strong class="text-pink-300">${Number(m.money || 0).toLocaleString()}</strong> / ${Number(limits.money || 0).toLocaleString()}</span>
+                                <span>เหล็ก: <strong class="text-white">${Number(m.iron || 0).toLocaleString()}</strong> / ${Number(limits.iron || 0).toLocaleString()}</span>
+                                <span>คริสตัล: <strong class="text-fuchsia-300">${Number(m.crystal || 0).toLocaleString()}</strong> / ${Number(limits.crystal || 0).toLocaleString()}</span>
+                            </div>
+                        </div>
+                        <button type="button" onclick="openWeeklyDeliveryModal('${name.replace(/'/g, "\\'")}')"
+                            class="px-3 py-1.5 rounded-xl bg-pink-500/20 hover:bg-pink-500 text-pink-200 hover:text-white border border-pink-500/40 text-xs font-semibold self-start sm:self-auto transition">
+                            + บันทึกส่งของ
+                        </button>
+                    </div>
+                `;
+            }).join('');
+
+            renderWeeklySubmissionHistory();
+        }
+
+        function renderWeeklySubmissionHistory() {
+            const listEl = document.getElementById('weeklySubmissionHistoryList');
+            const countEl = document.getElementById('weeklySubmissionCount');
+            if (!listEl || !appState) return;
+
+            const submissions = Array.isArray(appState.weekly?.submissions) ? appState.weekly.submissions : [];
+            if (countEl) countEl.innerText = `${submissions.length} รายการ`;
+
+            if (submissions.length === 0) {
+                listEl.innerHTML = `<div class="p-6 text-center text-xs sm:text-sm text-pink-200/70">ยังไม่มีประวัติการส่งของในสัปดาห์นี้</div>`;
+                return;
+            }
+
+            listEl.innerHTML = submissions.map(sub => {
+                const imgs = Array.isArray(sub.images) ? sub.images : [];
+                const safeActor = String(sub.member || '').replace(/'/g, "\\'");
+                const imgsHtml = imgs.length > 0
+                    ? `<div class="flex flex-wrap gap-2 pt-2">${imgs.map((src, idx) => `
+                        <button type="button" onclick="openImageLightbox('${src.replace(/'/g, "\\'")}', 'หลักฐานการส่งของ: ${safeActor} (${idx + 1}/${imgs.length})')"
+                            class="group relative w-16 h-16 rounded-xl overflow-hidden border border-pink-500/35 bg-[#12060e] hover:border-pink-400 transition shrink-0">
+                            <img src="${src}" alt="หลักฐาน" class="w-full h-full object-cover group-hover:scale-105 transition" />
+                            <span class="sr-only">ดูรูปใหญ่</span>
+                        </button>
+                    `).join('')}</div>`
+                    : `<p class="text-[11px] text-pink-200/50 italic">ไม่ได้แนบรูปหลักฐาน</p>`;
+
+                return `
+                    <div class="p-4 flex flex-col sm:flex-row sm:items-start justify-between gap-3 hover:bg-pink-950/25 transition">
+                        <div class="space-y-1.5 min-w-0 flex-grow">
+                            <div class="flex flex-wrap items-center gap-2">
+                                <span class="font-bold text-white text-sm">${sub.member || '-'}</span>
+                                <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-pink-500/15 text-pink-200 border border-pink-500/30">
+                                    ${sub.mode === 'set' ? 'ตั้งยอดใหม่' : '+ บวกเพิ่ม'}
+                                </span>
+                                <span class="text-[11px] text-pink-200/60">${sub.time || ''}</span>
+                            </div>
+                            <div class="flex flex-wrap gap-3 text-xs text-pink-200/85">
+                                <span>เงิน: <strong class="text-pink-300">${Number(sub.money || 0).toLocaleString()}</strong></span>
+                                <span>เหล็ก: <strong class="text-white">${Number(sub.iron || 0).toLocaleString()}</strong></span>
+                                <span>คริสตัล: <strong class="text-fuchsia-300">${Number(sub.crystal || 0).toLocaleString()}</strong></span>
+                            </div>
+                            ${imgsHtml}
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function setQuickWeekPreset(label) {
+            const input = document.getElementById('quotaCycleNameInput');
+            if (input) input.value = label;
+        }
+
+        function toggleQuotaResetPreview() {
+            const chk = document.getElementById('quotaResetMembersCheckbox');
+            const box = document.getElementById('quotaResetPreviewBox');
+            const sumEl = document.getElementById('quotaResetPreviewSummary');
+            if (!chk || !box || !sumEl || !appState) return;
+
+            if (!chk.checked) {
+                box.classList.add('hidden');
+                return;
+            }
+
+            const membersObj = appState.weekly?.members || {};
+            const names = Object.keys(membersObj);
+            let mSum = 0, iSum = 0, cSum = 0;
+            names.forEach(n => {
+                mSum += Number(membersObj[n]?.money || 0);
+                iSum += Number(membersObj[n]?.iron || 0);
+                cSum += Number(membersObj[n]?.crystal || 0);
+            });
+            const subCount = (appState.weekly?.submissions || []).length;
+            sumEl.innerText = `${appState.weekly?.cycleName || 'สัปดาห์ปัจจุบัน'} — ${names.length} คน (${subCount} ครั้งส่ง) | รวมเงิน ${mSum.toLocaleString()}, เหล็ก ${iSum.toLocaleString()}, คริสตัล ${cSum.toLocaleString()}`;
+            box.classList.remove('hidden');
+        }
+
+        function restoreArchivedWeekToCurrent(historyIndex) {
+            if (!appState || appState.session?.role !== 'คนคุม') {
+                showToast('เฉพาะคนคุมเท่านั้นที่เปลี่ยนหรือเปิดรอบสัปดาห์ได้', 'warning');
+                return;
+            }
+            const history = appState.weekly?.history || [];
+            const target = history[historyIndex];
+            if (!target) return;
+
+            const currentMembers = appState.weekly.members || {};
+            const currentSubs = appState.weekly.submissions || [];
+            if (Object.keys(currentMembers).length > 0 || currentSubs.length > 0) {
+                history.splice(historyIndex, 1);
+                history.unshift({
+                    cycleName: appState.weekly.cycleName || 'สัปดาห์ก่อนหน้า',
+                    startDate: appState.weekly.startDate || '',
+                    endDate: appState.weekly.endDate || '',
+                    savedAt: new Date().toLocaleString('th-TH'),
+                    limits: { ...(appState.weekly.limits || {}) },
+                    members: JSON.parse(JSON.stringify(currentMembers)),
+                    submissions: JSON.parse(JSON.stringify(currentSubs))
+                });
+            } else {
+                history.splice(historyIndex, 1);
+            }
+
+            appState.weekly.cycleName = target.cycleName || 'สัปดาห์ที่ 1';
+            appState.weekly.startDate = target.startDate || '';
+            appState.weekly.endDate = target.endDate || '';
+            appState.weekly.limits = {
+                money: Number(target.limits?.money ?? 50000),
+                iron: Number(target.limits?.iron ?? 100),
+                crystal: Number(target.limits?.crystal ?? 50)
+            };
+            appState.weekly.members = JSON.parse(JSON.stringify(target.members || {}));
+            appState.weekly.submissions = JSON.parse(JSON.stringify(target.submissions || []));
+            appState.weekly.history = history;
+
+            saveState();
+            renderWeeklyDelivery();
+            closeModal('weeklyQuotaModal');
+            showToast(`สลับเป็น "${appState.weekly.cycleName}" เรียบร้อยแล้ว`, 'success');
+        }
+
+        function openWeeklyQuotaModal() {
+            if (!appState) appState = loadState();
+            if (appState.session?.role !== 'คนคุม') {
+                showToast('เฉพาะคนคุมเท่านั้นที่ตั้งสัปดาห์และลิมิตได้', 'warning');
+                return;
+            }
+            const wk = appState.weekly || {};
+            const cycleInput = document.getElementById('quotaCycleNameInput');
+            const startInput = document.getElementById('quotaStartDateInput');
+            const endInput = document.getElementById('quotaEndDateInput');
+            const moneyInput = document.getElementById('quotaMoneyInput');
+            const ironInput = document.getElementById('quotaIronInput');
+            const crystalInput = document.getElementById('quotaCrystalInput');
+
+            if (cycleInput) cycleInput.value = wk.cycleName || 'สัปดาห์ที่ 1';
+            if (startInput) startInput.value = wk.startDate || '';
+            if (endInput) endInput.value = wk.endDate || '';
+            const resetChk = document.getElementById('quotaResetMembersCheckbox');
+            if (resetChk) resetChk.checked = false;
+            toggleQuotaResetPreview();
+            if (moneyInput) moneyInput.value = wk.limits?.money ?? 50000;
+            if (ironInput) ironInput.value = wk.limits?.iron ?? 100;
+            if (crystalInput) crystalInput.value = wk.limits?.crystal ?? 50;
+
+            const archWrap = document.getElementById('quotaArchivedWeeksWrap');
+            const archList = document.getElementById('quotaArchivedWeeksList');
+            const history = wk.history || [];
+            if (archWrap && archList) {
+                if (history.length > 0) {
+                    archWrap.classList.remove('hidden');
+                    archList.innerHTML = history.map((h, idx) => `
+                        <button type="button" onclick="restoreArchivedWeekToCurrent(${idx})"
+                            class="px-2.5 py-1 rounded-lg bg-pink-600/20 hover:bg-pink-600 text-pink-200 hover:text-white border border-pink-500/35 text-[11px] font-semibold transition">
+                            ${h.cycleName || 'สัปดาห์ก่อน'}
+                        </button>
+                    `).join('');
+                } else {
+                    archWrap.classList.add('hidden');
+                    archList.innerHTML = '';
+                }
+            }
+
+            openModal('weeklyQuotaModal');
+        }
+
+        function submitWeeklyQuota(event) {
+            event.preventDefault();
+            if (!appState) return;
+            if (appState.session?.role !== 'คนคุม') {
+                showToast('เฉพาะคนคุมเท่านั้นที่เปลี่ยนสัปดาห์และลิมิตได้', 'warning');
+                return;
+            }
+            const cycleName = (document.getElementById('quotaCycleNameInput')?.value || 'สัปดาห์ใหม่').trim();
+            const startDate = document.getElementById('quotaStartDateInput')?.value || '';
+            const endDate = document.getElementById('quotaEndDateInput')?.value || '';
+            const resetMembers = Boolean(document.getElementById('quotaResetMembersCheckbox')?.checked);
+            const money = Math.max(0, Math.floor(Number(document.getElementById('quotaMoneyInput')?.value || 0)));
+            const iron = Math.max(0, Math.floor(Number(document.getElementById('quotaIronInput')?.value || 0)));
+            const crystal = Math.max(0, Math.floor(Number(document.getElementById('quotaCrystalInput')?.value || 0)));
+
+            appState.weekly.history = appState.weekly.history || [];
+            const hasCurrentData = Object.keys(appState.weekly.members || {}).length > 0 || (appState.weekly.submissions || []).length > 0;
+            if (resetMembers && hasCurrentData) {
+                appState.weekly.history.unshift({
+                    cycleName: appState.weekly.cycleName || 'สัปดาห์ก่อนหน้า',
+                    startDate: appState.weekly.startDate || '',
+                    endDate: appState.weekly.endDate || '',
+                    savedAt: new Date().toLocaleString('th-TH'),
+                    limits: { ...(appState.weekly.limits || {}) },
+                    members: JSON.parse(JSON.stringify(appState.weekly.members || {})),
+                    submissions: JSON.parse(JSON.stringify(appState.weekly.submissions || []))
+                });
+                appState.weekly.members = {};
+                appState.weekly.submissions = [];
+            }
+
+            appState.weekly.cycleName = cycleName;
+            appState.weekly.startDate = startDate;
+            appState.weekly.endDate = endDate;
+            appState.weekly.limits = { money, iron, crystal };
+
+            saveState();
+            renderWeeklyDelivery();
+            closeModal('weeklyQuotaModal');
+            showToast(`อัปเดตเป็น "${cycleName}" เรียบร้อยแล้ว`, 'success');
+        }
+
+        function openWeeklyHistoryModal() {
+            if (!appState) return;
+            const history = appState.weekly?.history || [];
+            const selectWrap = document.getElementById('weeklyHistorySelectWrap');
+            const selectEl = document.getElementById('weeklyHistorySelect');
+
+            if (history.length > 0 && selectWrap && selectEl) {
+                selectWrap.classList.remove('hidden');
+                selectEl.innerHTML = history.map((h, idx) => {
+                    const range = (h.startDate || h.endDate) ? ` (${h.startDate || '-'} - ${h.endDate || '-'})` : '';
+                    return `<option value="${idx}">${h.cycleName}${range} — บันทึกเมื่อ ${h.savedAt || ''}</option>`;
+                }).join('');
+                selectEl.value = '0';
+            } else if (selectWrap) {
+                selectWrap.classList.add('hidden');
+            }
+
+            renderWeeklyHistoryModal();
+            openModal('weeklyHistoryModal');
+        }
+
+        function renderWeeklyHistoryModal() {
+            const listEl = document.getElementById('weeklyHistoryList');
+            if (!listEl || !appState) return;
+            const history = appState.weekly?.history || [];
+            if (history.length === 0) {
+                listEl.innerHTML = `<div class="p-6 text-center text-xs sm:text-sm text-pink-200/70 bg-[#12060e]/70 rounded-xl border border-pink-950">ยังไม่มีประวัติสัปดาห์ก่อนหน้า (เมื่อเริ่มรอบสัปดาห์ใหม่ ระบบจะเก็บประวัติให้อัตโนมัติ)</div>`;
+                return;
+            }
+
+            const idx = Math.max(0, Math.min(history.length - 1, Number(document.getElementById('weeklyHistorySelect')?.value || 0)));
+            const entry = history[idx];
+            const membersObj = entry.members || {};
+            const names = Object.keys(membersObj);
+
+            let sumM = 0, sumI = 0, sumC = 0;
+            names.forEach(n => {
+                sumM += Number(membersObj[n]?.money || 0);
+                sumI += Number(membersObj[n]?.iron || 0);
+                sumC += Number(membersObj[n]?.crystal || 0);
+            });
+
+            const rowsHtml = names.length > 0
+                ? names.map(n => {
+                    const m = membersObj[n] || {};
+                    return `
+                        <div class="flex flex-wrap items-center justify-between gap-2 py-2 px-3 rounded-xl bg-[#12060e]/80 border border-pink-950/80 text-xs">
+                            <span class="font-bold text-white">${n}</span>
+                            <div class="flex gap-3 text-pink-200/85">
+                                <span>เงิน: <strong class="text-pink-300">${Number(m.money || 0).toLocaleString()}</strong></span>
+                                <span>เหล็ก: <strong class="text-white">${Number(m.iron || 0).toLocaleString()}</strong></span>
+                                <span>คริสตัล: <strong class="text-fuchsia-300">${Number(m.crystal || 0).toLocaleString()}</strong></span>
+                            </div>
+                        </div>
+                    `;
+                }).join('')
+                : `<p class="text-xs text-pink-200/70 text-center py-3">ไม่มีรายการส่งของในสัปดาห์นี้</p>`;
+
+            const histSubs = Array.isArray(entry.submissions) ? entry.submissions : [];
+            const histSubsHtml = histSubs.length > 0
+                ? `<div class="space-y-2 pt-2 border-t border-pink-950/80">
+                    <p class="text-xs font-bold text-pink-200">หลักฐานการส่งของในสัปดาห์นี้ (${histSubs.length} รายการ)</p>
+                    ${histSubs.map(sub => {
+                        const imgs = Array.isArray(sub.images) ? sub.images : [];
+                        const safeMember = String(sub.member || '').replace(/'/g, "\\'");
+                        const imgsThumb = imgs.length > 0
+                            ? `<div class="flex flex-wrap gap-1.5 mt-1.5">${imgs.map((src, i) => `
+                                <button type="button" onclick="openImageLightbox('${src.replace(/'/g, "\\'")}', '${entry.cycleName} — ${safeMember} (${i + 1}/${imgs.length})')"
+                                    class="w-12 h-12 rounded-lg overflow-hidden border border-pink-500/35 bg-[#1d0a17] hover:border-pink-400 transition shrink-0">
+                                    <img src="${src}" alt="หลักฐาน" class="w-full h-full object-cover" />
+                                </button>
+                            `).join('')}</div>`
+                            : `<span class="text-[11px] text-pink-200/50">ไม่มีรูป</span>`;
+                        return `
+                            <div class="p-2.5 rounded-xl bg-[#1d0a17]/80 border border-pink-950/70 text-xs">
+                                <div class="flex flex-wrap items-center justify-between gap-1">
+                                    <span class="font-bold text-white">${sub.member || '-'}</span>
+                                    <span class="text-[11px] text-pink-200/60">${sub.time || ''}</span>
+                                </div>
+                                <p class="text-[11px] text-pink-200/80 mt-0.5">
+                                    เงิน ${Number(sub.money || 0).toLocaleString()} • เหล็ก ${Number(sub.iron || 0).toLocaleString()} • คริสตัล ${Number(sub.crystal || 0).toLocaleString()}
+                                </p>
+                                ${imgsThumb}
+                            </div>
+                        `;
+                    }).join('')}
+                </div>`
+                : '';
+
+            listEl.innerHTML = `
+                <div class="bg-[#12060e]/60 border border-pink-500/25 rounded-xl p-4 space-y-3">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <h4 class="font-bold text-white text-sm">${entry.cycleName}</h4>
+                        <span class="text-[11px] text-pink-300/80">บันทึกเมื่อ: ${entry.savedAt || '-'}</span>
+                    </div>
+                    <div class="grid grid-cols-3 gap-2 text-center bg-[#1d0a17] rounded-xl p-2.5 border border-pink-950">
+                        <div>
+                            <p class="text-[11px] text-pink-200/70">รวมเงิน</p>
+                            <p class="text-sm font-extrabold text-pink-300">${sumM.toLocaleString()}</p>
+                        </div>
+                        <div>
+                            <p class="text-[11px] text-pink-200/70">รวมเหล็ก</p>
+                            <p class="text-sm font-extrabold text-white">${sumI.toLocaleString()}</p>
+                        </div>
+                        <div>
+                            <p class="text-[11px] text-pink-200/70">รวมคริสตัล</p>
+                            <p class="text-sm font-extrabold text-fuchsia-300">${sumC.toLocaleString()}</p>
+                        </div>
+                    </div>
+                    <div class="space-y-1.5 max-h-60 overflow-y-auto">${rowsHtml}</div>
+                    ${histSubsHtml}
+                </div>
+            `;
+        }
+
+        function openWeeklyDeliveryModal(prefillName = '') {
+            if (!appState) return;
+            const limits = appState.weekly?.limits || { money: 50000, iron: 100, crystal: 50 };
+            document.getElementById('wkModalLimitMoney').innerText = Number(limits.money || 0).toLocaleString();
+            document.getElementById('wkModalLimitIron').innerText = Number(limits.iron || 0).toLocaleString();
+            document.getElementById('wkModalLimitCrystal').innerText = Number(limits.crystal || 0).toLocaleString();
+
+            const nameInput = document.getElementById('wkMemberInput');
+            const initialName = prefillName || appState.session?.username || '';
+            if (nameInput) nameInput.value = initialName;
+            configureActorField('wkMemberInput', 'wkMemberSelect', initialName);
+            document.getElementById('wkMoneyInput').value = '0';
+            document.getElementById('wkIronInput').value = '0';
+            document.getElementById('wkCrystalInput').value = '0';
+            document.getElementById('wkSaveModeSelect').value = 'add';
+            clearAttachmentField('wk');
+            openModal('weeklyDeliveryModal');
+        }
+
+        function submitWeeklyDelivery(event) {
+            event.preventDefault();
+            if (!appState) return;
+            const member = resolveActorValue('wkMemberInput', 'wkMemberSelect');
+            const saveMode = document.getElementById('wkSaveModeSelect')?.value || 'add';
+            const money = Math.max(0, Math.floor(Number(document.getElementById('wkMoneyInput')?.value || 0)));
+            const iron = Math.max(0, Math.floor(Number(document.getElementById('wkIronInput')?.value || 0)));
+            const crystal = Math.max(0, Math.floor(Number(document.getElementById('wkCrystalInput')?.value || 0)));
+            const images = JSON.parse(document.getElementById('wkImageDataInput')?.value || '[]');
+
+            if (!member) {
+                showToast('กรุณาระบุชื่อสมาชิก', 'warning');
+                return;
+            }
+
+            appState.weekly.members = appState.weekly.members || {};
+            const prev = appState.weekly.members[member] || { money: 0, iron: 0, crystal: 0 };
+
+            if (saveMode === 'set') {
+                appState.weekly.members[member] = { money, iron, crystal };
+            } else {
+                appState.weekly.members[member] = {
+                    money: Number(prev.money || 0) + money,
+                    iron: Number(prev.iron || 0) + iron,
+                    crystal: Number(prev.crystal || 0) + crystal
+                };
+            }
+
+            const nowText = new Date().toLocaleString('th-TH');
+            appState.weekly.submissions = appState.weekly.submissions || [];
+            appState.weekly.submissions.unshift({
+                id: 'wksub_' + Date.now(),
+                member,
+                mode: saveMode,
+                money,
+                iron,
+                crystal,
+                time: nowText,
+                images
+            });
+
+            if (money > 0 || iron > 0 || crystal > 0) {
+                appState.logs = appState.logs || [];
+                const parts = [];
+                if (money > 0) parts.push(`เงิน ${money.toLocaleString()}`);
+                if (iron > 0) parts.push(`เหล็ก ${iron.toLocaleString()}`);
+                if (crystal > 0) parts.push(`คริสตัล ${crystal.toLocaleString()}`);
+                appState.logs.unshift({
+                    id: 'log_' + Date.now(),
+                    time: nowText,
+                    actor: member,
+                    type: 'ส่งประจำสัปดาห์',
+                    itemName: appState.weekly.cycleName || 'ส่งของแฟม',
+                    qty: 1,
+                    unit: '',
+                    note: parts.join(', '),
+                    images
+                });
+            }
+
+            saveState();
+            syncMemberDatalist();
+            renderWeeklyDelivery();
+            renderAuditLogs();
+            closeModal('weeklyDeliveryModal');
+            showToast(`บันทึกการส่งของประจำสัปดาห์ของ ${member} เรียบร้อยแล้ว`, 'success');
+        }
+
+        function getChecklistItems() {
+            const base = (appState?.items || []).map(i => ({ id: i.id, name: i.name, unit: i.unit || 'ชิ้น' }));
+            const custom = (appState?.customChecklist || []).map((name, idx) => ({ id: 'custom_' + idx, name, unit: 'ชิ้น' }));
+            return [...base, ...custom];
+        }
+
+        function renderEventChecklist() {
+            const container = document.getElementById('evChecklistContainer');
+            if (!container) return;
+            const list = getChecklistItems();
+            container.innerHTML = list.map(it => `
+                <div class="flex items-center justify-between gap-2 py-1.5 px-2 rounded-lg hover:bg-pink-950/40">
+                    <label class="flex items-center gap-2 text-xs text-pink-100 cursor-pointer min-w-0">
+                        <input type="checkbox" class="ev-chk w-4 h-4 accent-pink-500 rounded" data-name="${it.name.replace(/"/g, '&quot;')}" data-unit="${it.unit}" />
+                        <span class="truncate">${it.name}</span>
+                    </label>
+                    <input type="number" min="1" step="1" placeholder="จำนวน"
+                        class="ev-qty w-24 bg-[#1d0a17] border border-pink-900/80 rounded-lg px-2 py-1 text-xs text-white focus:outline-none" />
+                </div>
+            `).join('');
+        }
+
+        function addCustomChecklistItem() {
+            const input = document.getElementById('evCustomChecklistInput');
+            const name = (input?.value || '').trim();
+            if (!name || !appState) return;
+            appState.customChecklist = appState.customChecklist || [];
+            if (!appState.customChecklist.includes(name)) {
+                appState.customChecklist.push(name);
+                saveState();
+            }
+            input.value = '';
+            renderEventChecklist();
+            showToast(`เพิ่ม "${name}" ในรายการติ๊กเลือกแล้ว`, 'success');
+        }
+
+        function openEventLootModal() {
+            if (!appState) return;
+            const sel = document.getElementById('evNameSelect');
+            const customInput = document.getElementById('evNameInput');
+            if (sel) sel.value = 'Airdrop';
+            if (customInput) {
+                customInput.value = '';
+                customInput.classList.add('hidden');
+            }
+            const initialDeliverer = appState.session?.username || '';
+            document.getElementById('evDelivererInput').value = initialDeliverer;
+            configureActorField('evDelivererInput', 'evDelivererSelect', initialDeliverer);
+            document.getElementById('evNoteInput').value = '';
+            document.getElementById('evCustomChecklistInput').value = '';
+            clearAttachmentField('ev');
+            renderEventChecklist();
+            openModal('eventLootModal');
+        }
+
+        function toggleCustomEventNameInput() {
+            const input = document.getElementById('evNameInput');
+            if (!input) return;
+            input.classList.toggle('hidden');
+            if (!input.classList.contains('hidden')) {
+                input.focus();
+            } else {
+                input.value = '';
+            }
+        }
+
+        function syncEventNameSelect() {
+            const sel = document.getElementById('evNameSelect');
+            const input = document.getElementById('evNameInput');
+            if (sel && input && !input.classList.contains('hidden')) {
+                input.value = sel.value;
+            }
+        }
+
+        function resolveEventNameValue() {
+            const customInput = document.getElementById('evNameInput');
+            const sel = document.getElementById('evNameSelect');
+            const customVal = (customInput && !customInput.classList.contains('hidden')) ? (customInput.value || '').trim() : '';
+            if (customVal) {
+                if (sel && !Array.from(sel.options).some(opt => opt.value === customVal)) {
+                    const newOpt = document.createElement('option');
+                    newOpt.value = customVal;
+                    newOpt.textContent = customVal;
+                    sel.appendChild(newOpt);
+                }
+                if (sel) sel.value = customVal;
+                return customVal;
+            }
+            return (sel ? sel.value : '').trim();
+        }
+
+        function submitEventLoot(event) {
+            event.preventDefault();
+            if (!appState) return;
+            const eventName = resolveEventNameValue();
+            const deliverer = resolveActorValue('evDelivererInput', 'evDelivererSelect');
+            const note = (document.getElementById('evNoteInput')?.value || '').trim();
+            const images = JSON.parse(document.getElementById('evImageDataInput')?.value || '[]');
+
+            if (!eventName || !deliverer) {
+                showToast('กรุณากรอกชื่อกิจกรรมและผู้ส่งของ', 'warning');
+                return;
+            }
+
+            const container = document.getElementById('evChecklistContainer');
+            const rows = container ? Array.from(container.children) : [];
+            const selectedItems = [];
+
+            rows.forEach(row => {
+                const chk = row.querySelector('.ev-chk');
+                const qtyEl = row.querySelector('.ev-qty');
+                const qty = Math.floor(Number(qtyEl?.value || 0));
+                if (chk && chk.checked && qty > 0) {
+                    selectedItems.push({
+                        name: chk.dataset.name,
+                        unit: chk.dataset.unit || 'ชิ้น',
+                        qty
+                    });
+                }
+            });
+
+            if (selectedItems.length === 0) {
+                showToast('กรุณาติ๊กเลือกของและกรอกจำนวนอย่างน้อย 1 รายการ', 'warning');
+                return;
+            }
+
+            appState.eventLoots = appState.eventLoots || [];
+            appState.eventLoots.unshift({
+                id: 'ev_' + Date.now(),
+                eventName,
+                deliverer,
+                note,
+                time: new Date().toLocaleString('th-TH'),
+                items: selectedItems,
+                images
+            });
+
+            appState.logs = appState.logs || [];
+            appState.logs.unshift({
+                id: 'log_' + Date.now(),
+                time: new Date().toLocaleString('th-TH'),
+                actor: deliverer,
+                type: 'ของกิจกรรม',
+                itemName: eventName,
+                qty: selectedItems.length,
+                unit: 'รายการ',
+                note: selectedItems.map(x => `${x.name} x${x.qty.toLocaleString()}`).join(', ') + (note ? ` (${note})` : ''),
+                images
+            });
+
+            saveState();
+            renderEventLoots();
+            renderAuditLogs();
+            closeModal('eventLootModal');
+            showToast('บันทึกส่งของจากกิจกรรมเรียบร้อยแล้ว', 'success');
+        }
+
+        function renderEventLoots() {
+            const grid = document.getElementById('eventLootsGrid');
+            if (!grid || !appState) return;
+            const list = appState.eventLoots || [];
+            if (list.length === 0) {
+                grid.innerHTML = `<div class="col-span-full vault-card rounded-2xl p-8 text-center text-xs sm:text-sm text-pink-200/70">ยังไม่มีรายการส่งของจากกิจกรรม</div>`;
+                return;
+            }
+
+            grid.innerHTML = list.map(ev => {
+                const itemsHtml = (ev.items || []).map(it => `
+                    <li class="flex items-center justify-between text-xs py-1 border-b border-pink-950/60 last:border-0">
+                        <span class="text-pink-100">${it.name}</span>
+                        <span class="font-bold text-pink-300">${Number(it.qty || 0).toLocaleString()} ${it.unit || ''}</span>
+                    </li>
+                `).join('');
+
+                const imgsHtml = (ev.images || []).length > 0
+                    ? `<div class="flex flex-wrap gap-1.5 pt-2">${(ev.images || []).map(src => `<img src="${src}" alt="proof" class="w-12 h-12 rounded-lg object-cover border border-pink-500/30" />`).join('')}</div>`
+                    : '';
+
+                return `
+                    <div class="vault-card rounded-2xl p-4 sm:p-5 border-pink-500/30 space-y-2.5">
+                        <div class="flex items-start justify-between gap-2">
+                            <div>
+                                <span class="text-[11px] font-bold text-fuchsia-300">${ev.eventName}</span>
+                                <h4 class="text-sm font-bold text-white">ผู้ส่ง: ${ev.deliverer}</h4>
+                            </div>
+                            <span class="text-[11px] text-pink-200/60">${ev.time || ''}</span>
+                        </div>
+                        <ul class="bg-[#12060e]/70 rounded-xl p-2.5 border border-pink-950/80">${itemsHtml}</ul>
+                        ${ev.note ? `<p class="text-xs text-pink-200/75">หมายเหตุ: ${ev.note}</p>` : ''}
+                        ${imgsHtml}
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function renderAuditLogs() {
+            const tbody = document.getElementById('auditLogsBody');
+            if (!tbody || !appState) return;
+            const logs = appState.logs || [];
+            if (logs.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="6" class="py-6 px-4 text-center text-pink-200/70">ยังไม่มีประวัติการเข้า-ออกคลัง</td></tr>`;
+                return;
+            }
+
+            tbody.innerHTML = logs.map(lg => {
+                const badgeClass = lg.type === 'เบิกออก'
+                    ? 'bg-rose-500/20 text-rose-200 border-rose-500/35'
+                    : 'bg-pink-500/20 text-pink-200 border-pink-500/35';
+                const imgsHtml = (lg.images || []).length > 0
+                    ? `<div class="flex flex-wrap gap-1 mt-1">${(lg.images || []).map(src => `<img src="${src}" alt="log" class="w-9 h-9 rounded object-cover border border-pink-500/30" />`).join('')}</div>`
+                    : '';
+
+                return `
+                    <tr class="hover:bg-pink-950/25 transition">
+                        <td class="py-3 px-4 text-xs text-pink-200/75 whitespace-nowrap">${lg.time || ''}</td>
+                        <td class="py-3 px-4 font-semibold text-white whitespace-nowrap">${lg.actor || '-'}</td>
+                        <td class="py-3 px-4 whitespace-nowrap"><span class="px-2 py-0.5 rounded-full text-[11px] font-semibold border ${badgeClass}">${lg.type || ''}</span></td>
+                        <td class="py-3 px-4 text-pink-100">${lg.itemName || '-'}</td>
+                        <td class="py-3 px-4 font-bold text-pink-300 whitespace-nowrap">${Number(lg.qty || 0).toLocaleString()} ${lg.unit || ''}</td>
+                        <td class="py-3 px-4 text-xs text-pink-200/80">${lg.note || '-'}${imgsHtml}</td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        function clearAttachmentField(prefix) {
+            const hidden = document.getElementById(`${prefix}ImageDataInput`);
+            const fileEl = document.getElementById(`${prefix}ImageFileInput`);
+            const urlEl = document.getElementById(`${prefix}ImageUrlInput`);
+            const wrap = document.getElementById(`${prefix}ImagePreviewWrap`);
+            const thumb = document.getElementById(`${prefix}ImagePreviewThumb`);
+            if (hidden) hidden.value = '[]';
+            if (fileEl) fileEl.value = '';
+            if (urlEl) urlEl.value = '';
+            if (thumb) thumb.innerHTML = '';
+            if (wrap) wrap.classList.add('hidden');
+        }
+
+        function renderAttachmentPreview(prefix, list) {
+            const wrap = document.getElementById(`${prefix}ImagePreviewWrap`);
+            const thumb = document.getElementById(`${prefix}ImagePreviewThumb`);
+            if (!wrap || !thumb) return;
+            if (!list || list.length === 0) {
+                wrap.classList.add('hidden');
+                thumb.innerHTML = '';
+                return;
+            }
+            wrap.classList.remove('hidden');
+            thumb.innerHTML = list.map((src, i) => `
+                <div class="relative w-14 h-14 rounded-lg overflow-hidden border border-pink-500/40 bg-[#12060e]">
+                    <img src="${src}" alt="preview" class="w-full h-full object-cover" />
+                    <button type="button" onclick="removeAttachmentAt('${prefix}', ${i})"
+                        class="absolute top-0.5 right-0.5 w-4 h-4 rounded-full bg-black/80 text-white text-[10px] flex items-center justify-center">×</button>
+                </div>
+            `).join('');
+        }
+
+        function removeAttachmentAt(prefix, idx) {
+            const hidden = document.getElementById(`${prefix}ImageDataInput`);
+            if (!hidden) return;
+            const list = JSON.parse(hidden.value || '[]');
+            list.splice(idx, 1);
+            hidden.value = JSON.stringify(list);
+            renderAttachmentPreview(prefix, list);
+        }
+
+        function handleImageFileChange(event, prefix) {
+            const files = Array.from(event.target.files || []);
+            if (files.length === 0) return;
+            const hidden = document.getElementById(`${prefix}ImageDataInput`);
+            const list = JSON.parse(hidden?.value || '[]');
+
+            let processed = 0;
+            files.forEach(file => {
+                const reader = new FileReader();
+                reader.onload = () => {
+                    if (typeof reader.result === 'string') {
+                        list.push(reader.result);
+                    }
+                    processed++;
+                    if (processed === files.length && hidden) {
+                        hidden.value = JSON.stringify(list);
+                        renderAttachmentPreview(prefix, list);
+                    }
+                };
+                reader.readAsDataURL(file);
+            });
+        }
+
+        function addImageUrlToState(prefix) {
+            const urlEl = document.getElementById(`${prefix}ImageUrlInput`);
+            const hidden = document.getElementById(`${prefix}ImageDataInput`);
+            const url = (urlEl?.value || '').trim();
+            if (!url || !hidden) return;
+            const list = JSON.parse(hidden.value || '[]');
+            list.push(url);
+            hidden.value = JSON.stringify(list);
+            urlEl.value = '';
+            renderAttachmentPreview(prefix, list);
+        }
+
+        function openSettingsModal() {
+            if (!appState) return;
+            populateItemImageSelector();
+            const bg = appState.background || { image: '', overlay: 72 };
+            const urlEl = document.getElementById('bgImageUrlInput');
+            const rangeEl = document.getElementById('bgOverlayRange');
+            const valEl = document.getElementById('bgOverlayValText');
+            if (urlEl) urlEl.value = bg.image && !bg.image.startsWith('data:') ? bg.image : '';
+            if (rangeEl) rangeEl.value = bg.overlay ?? 72;
+            if (valEl) valEl.innerText = `${bg.overlay ?? 72}%`;
+            openModal('settingsModal');
+        }
+
+        function populateItemImageSelector(preferredId = '') {
+            const sel = document.getElementById('itemImageSelect');
+            if (!sel || !appState) return;
+            const prevVal = preferredId || sel.value;
+            sel.innerHTML = (appState.items || []).map(it => `<option value="${it.id}">${it.name}</option>`).join('');
+            if (prevVal && (appState.items || []).some(it => it.id === prevVal)) {
+                sel.value = prevVal;
+            }
+            syncItemImageModalPreview();
+        }
+
+        function renderItemImagePreviewBox(src) {
+            const box = document.getElementById('itemImagePreviewBox');
+            if (!box) return;
+            box.dataset.tempItemImage = src || '';
+            if (src) {
+                box.innerHTML = `<img src="${src}" alt="Item Preview" class="w-full h-full object-cover" onerror="this.parentElement.innerHTML='<i class=\\'fa-solid fa-box\\'></i>'" />`;
+            } else {
+                box.innerHTML = `<i class="fa-solid fa-box"></i>`;
+            }
+        }
+
+        function syncItemImageModalPreview() {
+            const sel = document.getElementById('itemImageSelect');
+            const urlInput = document.getElementById('itemImageUrlInput');
+            const fileInput = document.getElementById('itemImageFileInput');
+            if (!sel || !appState) return;
+            const item = (appState.items || []).find(i => i.id === sel.value);
+            const currentImg = item ? (item.image || '') : '';
+            if (fileInput) fileInput.value = '';
+            if (urlInput) urlInput.value = currentImg && !currentImg.startsWith('data:') ? currentImg : '';
+            renderItemImagePreviewBox(currentImg);
+        }
+
+        function handleItemImageFileUpload(event) {
+            const file = event.target.files?.[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = () => {
+                if (typeof reader.result === 'string') {
+                    renderItemImagePreviewBox(reader.result);
+                }
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function previewItemImageUrlChange() {
+            const url = (document.getElementById('itemImageUrlInput')?.value || '').trim();
+            renderItemImagePreviewBox(url);
+        }
+
+        function resetSelectedItemImage() {
+            const urlInput = document.getElementById('itemImageUrlInput');
+            const fileInput = document.getElementById('itemImageFileInput');
+            if (urlInput) urlInput.value = '';
+            if (fileInput) fileInput.value = '';
+            renderItemImagePreviewBox('');
+        }
+
+        function saveItemImageSettings(event) {
+            event.preventDefault();
+            if (!appState) return;
+            const itemId = document.getElementById('itemImageSelect')?.value;
+            const item = (appState.items || []).find(i => i.id === itemId);
+            if (!item) return;
+
+            const box = document.getElementById('itemImagePreviewBox');
+            const urlVal = (document.getElementById('itemImageUrlInput')?.value || '').trim();
+            const tempImg = box?.dataset.tempItemImage;
+            item.image = tempImg !== undefined ? tempImg : urlVal;
+
+            saveState();
+            renderInventory();
+            showToast(`บันทึกรูปของ "${item.name}" เรียบร้อยแล้ว`, 'success');
+        }
+
+        function handleBgFileUpload(event) {
+            const file = event.target.files?.[0];
+            if (!file || !appState) return;
+            const reader = new FileReader();
+            reader.onload = () => {
+                if (typeof reader.result === 'string') {
+                    appState.background = appState.background || { image: '', overlay: 72 };
+                    appState.background.image = reader.result;
+                    applyBackground();
+                }
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function previewBgOverlay() {
+            const rangeEl = document.getElementById('bgOverlayRange');
+            const valEl = document.getElementById('bgOverlayValText');
+            const val = Number(rangeEl?.value || 72);
+            if (valEl) valEl.innerText = `${val}%`;
+            const overlay = document.getElementById('customBgOverlay');
+            if (overlay) {
+                overlay.style.backgroundColor = `rgba(18, 4, 14, ${Math.max(0.1, Math.min(0.95, val / 100))})`;
+            }
+        }
+
+        function saveBackgroundSettings(event) {
+            event.preventDefault();
+            if (!appState) return;
+            const urlVal = (document.getElementById('bgImageUrlInput')?.value || '').trim();
+            const overlayVal = Number(document.getElementById('bgOverlayRange')?.value || 72);
+            appState.background = appState.background || { image: '', overlay: 72 };
+            if (urlVal) {
+                appState.background.image = urlVal;
+            }
+            appState.background.overlay = overlayVal;
+            saveState();
+            applyBackground();
+            closeModal('settingsModal');
+            showToast('บันทึกพื้นหลังเรียบร้อยแล้ว', 'success');
+        }
+
+        function resetBackgroundSettings() {
+            if (!appState) return;
+            appState.background = { image: '', overlay: 72 };
+            const urlEl = document.getElementById('bgImageUrlInput');
+            const fileEl = document.getElementById('bgImageFileInput');
+            const rangeEl = document.getElementById('bgOverlayRange');
+            const valEl = document.getElementById('bgOverlayValText');
+            if (urlEl) urlEl.value = '';
+            if (fileEl) fileEl.value = '';
+            if (rangeEl) rangeEl.value = 72;
+            if (valEl) valEl.innerText = '72%';
+            saveState();
+            applyBackground();
+            showToast('รีเซ็ตพื้นหลังแล้ว', 'info');
+        }
+
+        function resetAllVaultData() {
+            const keepSession = appState?.session ? { ...appState.session } : { loggedIn: false, username: '', role: 'สมาชิก' };
+            const keepAccounts = Array.isArray(appState?.accounts) && appState.accounts.length > 0
+                ? [...appState.accounts]
+                : [{ username: 'Norse', passcode: '1109', role: 'คนคุม' }];
+            const fresh = createDefaultState();
+            fresh.session = keepSession;
+            fresh.accounts = keepAccounts;
+            appState = fresh;
+            saveState();
+            renderAll();
+            closeModal('settingsModal');
+            showToast('รีเซ็ตข้อมูลคลังกลับเป็นค่าเริ่มต้นเรียบร้อยแล้ว', 'success');
+        }
+
+        function copyDiscordSummary(kind) {
+            if (!appState) return;
+            let text = '';
+            if (kind === 'vault') {
+                const lines = (appState.items || []).map(it => `# ${it.name} : ${Number(it.qty || 0).toLocaleString()}${it.unit ? ' ' + it.unit : ''}`);
+                text = lines.join('\n');
+            } else if (kind === 'weekly') {
+                const wk = appState.weekly || {};
+                const members = wk.members || {};
+                const lines = Object.keys(members).map(n => {
+                    const m = members[n] || {};
+                    return `- ${n}: เงิน ${Number(m.money || 0).toLocaleString()} | เหล็ก ${Number(m.iron || 0).toLocaleString()} | คริสตัล ${Number(m.crystal || 0).toLocaleString()}`;
+                });
+                text = `**${wk.cycleName || 'ส่งของประจำสัปดาห์'}**\n${lines.join('\n') || 'ยังไม่มีข้อมูล'}`;
+            } else if (kind === 'events') {
+                const list = appState.eventLoots || [];
+                text = list.map(ev => `**${ev.eventName}** (ผู้ส่ง: ${ev.deliverer})\n` + (ev.items || []).map(x => `- ${x.name}: ${Number(x.qty || 0).toLocaleString()} ${x.unit || ''}`).join('\n')).join('\n\n') || 'ยังไม่มีข้อมูลกิจกรรม';
+            } else if (kind === 'logs') {
+                const logs = (appState.logs || []).slice(0, 15);
+                text = logs.map(lg => `[${lg.time}] ${lg.actor} (${lg.type}) ${lg.itemName}: ${Number(lg.qty || 0).toLocaleString()} ${lg.unit || ''}`).join('\n') || 'ยังไม่มีประวัติ';
+            }
+
+            const ta = document.createElement('textarea');
+            ta.value = text;
+            ta.style.position = 'fixed';
+            ta.style.opacity = '0';
+            document.body.appendChild(ta);
+            ta.select();
+            try {
+                document.execCommand('copy');
+                showToast('คัดลอกข้อความสรุปแล้ว', 'success');
+            } catch (e) {
+                showToast('ไม่สามารถคัดลอกได้', 'error');
+            }
+            document.body.removeChild(ta);
+        }
+
+        function renderAll() {
+            try {
+                if (!appState) appState = loadState();
+                applyBackground();
+                syncMemberDatalist();
+                syncAuthVisibility();
+                renderInventory();
+                renderWeeklyDelivery();
+                renderEventLoots();
+                renderAuditLogs();
+            } catch (err) {
+                console.error('renderAll error:', err);
+                showToast('เกิดข้อผิดพลาดในการแสดงผลข้อมูล', 'error');
+            }
+        }
+
+        window.addEventListener('DOMContentLoaded', () => {
+            appState = loadState();
+            switchAuthMode('login');
+            renderAll();
+        });
+    </script>
+</body>
+</html>
