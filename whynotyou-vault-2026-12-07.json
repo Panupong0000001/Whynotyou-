@@ -1,7 +1,7 @@
 {
   "app": "whynotyou",
   "version": 1,
-  "exportedAt": "2026-12-07T13:10:39.246Z",
+  "exportedAt": "2026-12-07T14:24:14.648Z",
   "data": {
     "accounts": [
       {
@@ -18,6 +18,11 @@
         "username": "Norse",
         "password": "1109",
         "role": "คนคุม"
+      },
+      {
+        "username": "Null",
+        "password": "1122",
+        "role": "สมาชิก"
       }
     ],
     "items": [
@@ -26,7 +31,7 @@
         "name": "ยอดเงินรวม",
         "count": 2740000,
         "unit": "บาท",
-        "image": ""
+        "image": "https://github.com/Panupong0000001/Whynotyou-/blob/main/Mony.png?raw=true"
       },
       {
         "id": "iron",
@@ -119,6 +124,26 @@
     },
     "eventLoots": [],
     "logs": [
+      {
+        "id": "1796652499326_udc4r",
+        "text": "Null (สมาชิก) สมัครสมาชิกและเข้าสู่ระบบ",
+        "time": "7/12/2569 21:08:19"
+      },
+      {
+        "id": "1796652490653_hlwoz",
+        "text": "Norse ออกจากระบบ",
+        "time": "7/12/2569 21:08:10"
+      },
+      {
+        "id": "1796652477130_11z4q",
+        "text": "Norse (คนคุม) เข้าสู่ระบบ",
+        "time": "7/12/2569 21:07:57"
+      },
+      {
+        "id": "1796652041531_1vne1",
+        "text": "Norse (คนคุม) เข้าสู่ระบบ",
+        "time": "7/12/2569 21:00:41"
+      },
       {
         "id": "1796648114775_q02j3",
         "text": "Norse (คนคุม) สมัครสมาชิกและเข้าสู่ระบบ",
